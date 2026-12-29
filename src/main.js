@@ -209,9 +209,13 @@ function bindMobileControls() {
     if (moveTouchId !== null) return;
     const t = e.changedTouches[0];
     moveTouchId = t.identifier;
-    moveOrigin = { x: t.clientX, y: t.clientY };
-    joyBase.style.left = `${t.clientX}px`;
-    joyBase.style.top = `${t.clientY}px`;
+    const rect = moveZone.getBoundingClientRect();
+    const pad = 60; // 55px radius + 5px breathing room
+    const localX = Math.max(pad, Math.min(rect.width - pad, t.clientX - rect.left));
+    const localY = Math.max(pad, Math.min(rect.height - pad, t.clientY - rect.top));
+    moveOrigin = { x: rect.left + localX, y: rect.top + localY };
+    joyBase.style.left = `${localX}px`;
+    joyBase.style.top = `${localY}px`;
     joyBase.classList.remove('hidden');
     joyKnob.style.transform = 'translate(-50%, -50%)';
   }, { passive: false });
