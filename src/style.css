@@ -1324,3 +1324,424 @@ input[type="text"]:focus {
   font-size: 11px;
 }
 
+/* ---------------------------------------------------------------------------
+ * BGMI-Style Home Lobby (Full-Body Live 3D Operator Center + All Skins Below)
+ * ------------------------------------------------------------------------- */
+.bgmi-lobby {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.lobby-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(10, 16, 24, 0.56) 0%, rgba(10, 16, 24, 0.0) 26%, rgba(10, 16, 24, 0.0) 60%, rgba(9, 14, 21, 0.88) 100%),
+    linear-gradient(90deg, rgba(10, 16, 24, 0.52) 0%, rgba(10, 16, 24, 0.0) 26%, rgba(10, 16, 24, 0.0) 76%, rgba(10, 16, 24, 0.42) 100%);
+}
+
+.hero-drag-zone {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.hero-drag-zone:active {
+  cursor: grabbing;
+}
+
+/* Top Bar */
+.bgmi-topbar {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.profile-pill {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 6px;
+  background: rgba(12, 18, 26, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 11px;
+  backdrop-filter: blur(8px);
+}
+
+.profile-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: linear-gradient(145deg, rgba(45, 142, 255, 0.35), rgba(15, 22, 32, 0.9));
+  border: 1px solid rgba(245, 184, 46, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f3f6f9;
+  padding: 3px;
+  flex-shrink: 0;
+}
+
+.profile-avatar svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.profile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-meta input[type="text"] {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0;
+  padding: 0 2px 1px;
+  font-size: 16px;
+  width: 128px;
+  line-height: 1.1;
+}
+
+.profile-meta .server-status {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  font-size: 10px;
+}
+
+.bgmi-topbar-right {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bgmi-brand {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3.6vw, 32px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.65);
+}
+
+.bgmi-brand span {
+  color: var(--amber);
+}
+
+.bgmi-topbar-right .fs-float-btn {
+  position: static;
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+}
+
+/* Left Floating Start & Room Rail */
+.bgmi-left-rail {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  top: 50%;
+  transform: translateY(-58%);
+  z-index: 6;
+  width: 176px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.bgmi-start-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: linear-gradient(180deg, #ffd457 0%, #eca213 100%);
+  color: #10161d;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(245, 184, 46, 0.36);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.08s ease;
+}
+
+.bgmi-start-btn:active { transform: scale(0.96); }
+.bgmi-start-btn strong {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+.bgmi-start-btn small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+  margin-top: 2px;
+}
+
+.mini-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mini-opts .seg-btn {
+  padding: 4px 2px;
+  font-size: 12px;
+  background: rgba(12, 18, 26, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.mini-opts .seg-btn.active {
+  background: var(--amber);
+  color: #101418;
+}
+
+.room-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px;
+  background: rgba(12, 18, 26, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+}
+
+.room-create-btn {
+  padding: 7px 10px;
+  font-size: 15px;
+  border-radius: 8px;
+}
+
+.room-create-btn small {
+  font-size: 9px;
+}
+
+.room-card .join-row {
+  grid-template-columns: 1fr 56px;
+  gap: 5px;
+}
+
+.room-card input[type="text"] {
+  padding: 5px 7px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.room-card .btn-secondary {
+  padding: 5px 6px;
+  font-size: 13px;
+  border-radius: 7px;
+}
+
+/* Right Floating Active Skin Info */
+.bgmi-right-info {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  top: 46%;
+  transform: translateY(-58%);
+  z-index: 5;
+  text-align: right;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.hero-role-tag {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--amber);
+  background: rgba(12, 18, 26, 0.68);
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+
+.hero-skin-name {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 4vw, 38px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 0.95;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.72);
+}
+
+.hero-weapon-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(235, 241, 248, 0.85);
+  letter-spacing: 0.1em;
+}
+
+.hero-spin-hint {
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.62);
+  background: rgba(12, 18, 26, 0.56);
+  padding: 3px 8px;
+  border-radius: 99px;
+}
+
+/* Bottom Skin & Weapon Dock (All Skins Below the Player!) */
+.bgmi-bottom-dock {
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  padding: 6px max(10px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.dock-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 10px;
+  background: rgba(11, 17, 25, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+}
+
+.dock-row::-webkit-scrollbar { display: none; }
+
+.dock-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dock-lbl {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--amber);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  opacity: 0.9;
+}
+
+.dock-cards {
+  display: flex;
+  gap: 6px;
+}
+
+.dock-divider {
+  width: 1px;
+  height: 46px;
+  background: rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+}
+
+.skin-card {
+  width: 78px;
+  height: 60px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 3px;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+  flex-shrink: 0;
+}
+
+.skin-card:active { transform: scale(0.95); }
+
+.skin-card.active {
+  background: linear-gradient(180deg, rgba(245, 184, 46, 0.28) 0%, rgba(245, 184, 46, 0.12) 100%);
+  border-color: var(--amber);
+  box-shadow: 0 0 12px rgba(245, 184, 46, 0.28);
+}
+
+.skin-card .op-icon svg {
+  height: 34px;
+  width: 34px;
+  display: block;
+}
+
+.skin-card .gun-icon svg {
+  height: 26px;
+  width: 66px;
+  display: block;
+  color: rgba(243, 246, 249, 0.94);
+}
+
+.skin-card.active .gun-icon svg {
+  color: var(--amber);
+}
+
+.skin-card strong {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.bgmi-bottom-dock .creator-credit {
+  font-size: 11px;
+  padding: 2px 10px;
+}
+
+@media (orientation: landscape) and (max-height: 460px) {
+  .bgmi-topbar { padding: 6px 10px 0; }
+  .profile-avatar { width: 32px; height: 32px; }
+  .profile-meta input[type="text"] { font-size: 14px; width: 108px; }
+  .bgmi-brand { font-size: 22px; }
+  .bgmi-left-rail { width: 152px; gap: 5px; transform: translateY(-60%); }
+  .bgmi-start-btn { padding: 8px 10px; }
+  .bgmi-start-btn strong { font-size: 23px; }
+  .bgmi-start-btn small { font-size: 9px; }
+  .room-card { padding: 5px; gap: 4px; }
+  .room-create-btn { padding: 5px 8px; font-size: 13px; }
+  .hero-skin-name { font-size: 24px; }
+  .hero-spin-hint { font-size: 9px; }
+  .dock-row { padding: 4px 7px; gap: 6px; }
+  .skin-card { width: 66px; height: 50px; padding: 3px 2px; }
+  .skin-card .op-icon svg { height: 28px; width: 28px; }
+  .skin-card .gun-icon svg { height: 20px; width: 54px; }
+  .skin-card strong { font-size: 10px; }
+  .dock-divider { height: 38px; }
+  .bgmi-bottom-dock .creator-credit { font-size: 10px; padding: 1px 9px; }
+}
+

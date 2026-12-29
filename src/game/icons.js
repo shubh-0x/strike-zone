@@ -171,3 +171,44 @@ export const WEAPON_ICONS = {
     <path d="M16 25h15l-4 22H12z"/>
   </svg>`,
 };
+
+/**
+ * Crisp operator helmet/mask portrait SVGs matching the 4 Blender player skins.
+ */
+export const OPERATOR_ICONS = {
+  vanguard: `<svg viewBox="0 0 48 48" fill="none" draggable="false" aria-hidden="true">
+    <path d="M10 24c0-9 6-15 14-15s14 6 14 15v5H10z" fill="currentColor" opacity="0.92"/>
+    <path d="M12 21h24v3H12z" fill="#2584ff"/>
+    <rect x="13" y="23" width="22" height="8" rx="3" fill="#0f1722" stroke="currentColor" stroke-width="1.8"/>
+    <rect x="21" y="12" width="6" height="6" rx="1" fill="#0f1722"/>
+    <path d="M15 31h18c0 6-4 10-9 10s-9-4-9-10z" fill="currentColor" opacity="0.62"/>
+  </svg>`,
+
+  breacher: `<svg viewBox="0 0 48 48" fill="none" draggable="false" aria-hidden="true">
+    <path d="M8 25c0-10 6.5-16 16-16s16 6 16 16v8H8z" fill="currentColor" opacity="0.95"/>
+    <rect x="11" y="21" width="26" height="8" rx="2" fill="#f5b82e"/>
+    <path d="M11 30h26l-3 10H14z" fill="currentColor" opacity="0.7"/>
+    <rect x="13" y="16" width="22" height="3.2" rx="1" fill="#2584ff"/>
+  </svg>`,
+
+  phantom: `<svg viewBox="0 0 48 48" fill="none" draggable="false" aria-hidden="true">
+    <path d="M10 24c0-9 6-15 14-15s14 6 14 15v6H10z" fill="currentColor" opacity="0.88"/>
+    <rect x="13" y="18" width="22" height="4" rx="1" fill="#2584ff"/>
+    <circle cx="17" cy="23" r="4.2" fill="#0f1722" stroke="currentColor" stroke-width="1.5"/>
+    <circle cx="24" cy="22" r="4.2" fill="#0f1722" stroke="currentColor" stroke-width="1.5"/>
+    <circle cx="31" cy="23" r="4.2" fill="#0f1722" stroke="currentColor" stroke-width="1.5"/>
+    <circle cx="17" cy="23" r="2.2" fill="#2ef875"/>
+    <circle cx="24" cy="22" r="2.2" fill="#2ef875"/>
+    <circle cx="31" cy="23" r="2.2" fill="#2ef875"/>
+    <path d="M13 30h22c0 6-5 10-11 10s-11-4-11-10z" fill="currentColor" opacity="0.68"/>
+  </svg>`,
+
+  ghost: `<svg viewBox="0 0 48 48" fill="none" draggable="false" aria-hidden="true">
+    <path d="M10 23c0-8 6-14 14-14s14 6 14 14v8H10z" fill="currentColor" opacity="0.85"/>
+    <rect x="12" y="15" width="24" height="3" rx="1" fill="#2584ff"/>
+    <rect x="13" y="20" width="22" height="6" rx="2" fill="#0f1722"/>
+    <path d="M14 27h20l-2 11-5 3h-6l-5-3z" fill="#e5e0d4"/>
+    <path d="M19 32h3v4h-3zM26 32h3v4h-3z" fill="#0f1722"/>
+    <rect x="22.8" y="29" width="2.4" height="3" rx="1" fill="#0f1722"/>
+  </svg>`,
+};

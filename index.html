@@ -61,80 +61,85 @@
       </div>
     </div>
 
-    <!-- Main Menu / Loadout over Live 3D Flyover -->
-    <div id="menu-screen" class="overlay menu-overlay hidden">
-      <div class="menu-scrim"></div>
-      <button id="btn-fullscreen-menu" class="fs-float-btn" type="button" aria-label="Toggle Fullscreen" title="Fullscreen"></button>
-      <div class="menu-layout">
-        <header class="menu-header">
-          <div class="brand-tag">BLENDER 3D · MOBILE &amp; DESKTOP</div>
-          <h1 class="game-logo">STRIKE <span>ZONE</span></h1>
-          <div id="server-status" class="server-status">Checking multiplayer server...</div>
-        </header>
+    <!-- BGMI-Style Home Lobby (Full-Body Live 3D Operator Center + All Skins Below) -->
+    <div id="menu-screen" class="bgmi-lobby hidden">
+      <div class="lobby-vignette"></div>
 
-        <div class="menu-grid">
-          <!-- Loadout Card -->
-          <section class="panel loadout-panel" aria-label="Loadout Selection">
-            <div class="field-row">
-              <label for="player-name">CALLSIGN</label>
-              <input id="player-name" type="text" maxlength="14" value="OPERATOR" autocomplete="off" />
-            </div>
+      <!-- Invisible drag zone in center to rotate 3D player 360° -->
+      <div id="hero-drag-zone" class="hero-drag-zone" aria-label="Drag to rotate character"></div>
 
-            <div class="section-label">OPERATOR MODEL</div>
-            <div id="operator-grid" class="chip-grid four-col"></div>
-
-            <div class="section-label">PRIMARY WEAPON <span class="muted">· SIDEARM: D-EAGLE</span></div>
-            <div id="weapon-grid" class="chip-grid four-col"></div>
-
-            <div class="field-row inline-opts">
-              <div class="opt-group">
-                <span class="section-label">KILL TARGET</span>
-                <div class="seg-btns" id="kill-limit-group">
-                  <button data-val="20" class="seg-btn">20</button>
-                  <button data-val="40" class="seg-btn active">40</button>
-                  <button data-val="60" class="seg-btn">60</button>
-                </div>
-              </div>
-              <div class="opt-group">
-                <span class="section-label">MATCH SIZE</span>
-                <div class="seg-btns" id="team-size-group">
-                  <button data-val="1" class="seg-btn">1v1</button>
-                  <button data-val="2" class="seg-btn">2v2</button>
-                  <button data-val="4" class="seg-btn active">4v4</button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Play Actions Card -->
-          <section class="panel actions-panel" aria-label="Game Modes">
-            <button id="btn-instant" class="btn btn-primary btn-lg">
-              PLAY NOW
-              <small>Instant TDM vs Smart Bots</small>
-            </button>
-
-            <div class="divider"><span>MULTIPLAYER ROOMS (FRIENDS)</span></div>
-
-            <button id="btn-create-room" class="btn btn-accent">
-              CREATE ROOM
-              <small>Host 4v4 · Players Only</small>
-            </button>
-
-            <div class="join-row">
-              <input id="room-code-input" type="text" maxlength="6" placeholder="ROOM CODE" />
-              <button id="btn-join-room" class="btn btn-secondary">JOIN</button>
-            </div>
-            <div id="menu-error" class="menu-error hidden"></div>
-
-            <div class="controls-hint">
-              <span><b>Mobile:</b> Thumbstick · Drag Aim · Fire · ADS</span>
-              <span><b>PC:</b> WASD · Mouse · LMB · RMB · R · C · Space</span>
-            </div>
-          </section>
+      <!-- Top Bar -->
+      <header class="bgmi-topbar">
+        <div class="profile-pill">
+          <div id="profile-avatar" class="profile-avatar"></div>
+          <div class="profile-meta">
+            <input id="player-name" type="text" maxlength="14" value="OPERATOR" autocomplete="off" aria-label="Callsign" />
+            <div id="server-status" class="server-status">Checking multiplayer server...</div>
+          </div>
         </div>
 
-        <footer class="creator-credit">CREATED BY <span class="heart">❤️</span> <strong>SHUBHANSHU</strong></footer>
-      </div>
+        <div class="bgmi-topbar-right">
+          <div class="bgmi-brand">STRIKE <span>ZONE</span></div>
+          <button id="btn-fullscreen-menu" class="fs-float-btn" type="button" aria-label="Toggle Fullscreen" title="Fullscreen"></button>
+        </div>
+      </header>
+
+      <!-- Left Floating Start & Room Column -->
+      <aside class="bgmi-left-rail" aria-label="Match Controls">
+        <button id="btn-instant" class="bgmi-start-btn">
+          <strong>START</strong>
+          <small id="start-meta">4v4 · 40 KILLS · BOTS</small>
+        </button>
+
+        <div class="mini-opts">
+          <div class="seg-btns" id="team-size-group">
+            <button data-val="1" class="seg-btn">1v1</button>
+            <button data-val="2" class="seg-btn">2v2</button>
+            <button data-val="4" class="seg-btn active">4v4</button>
+          </div>
+          <div class="seg-btns" id="kill-limit-group">
+            <button data-val="20" class="seg-btn">20</button>
+            <button data-val="40" class="seg-btn active">40</button>
+            <button data-val="60" class="seg-btn">60</button>
+          </div>
+        </div>
+
+        <div class="room-card">
+          <button id="btn-create-room" class="btn btn-accent room-create-btn">
+            CREATE ROOM
+            <small>Players Only</small>
+          </button>
+          <div class="join-row">
+            <input id="room-code-input" type="text" maxlength="6" placeholder="CODE" />
+            <button id="btn-join-room" class="btn btn-secondary">JOIN</button>
+          </div>
+          <div id="menu-error" class="menu-error hidden"></div>
+        </div>
+      </aside>
+
+      <!-- Right Floating Active Skin Info -->
+      <aside class="bgmi-right-info">
+        <div id="hero-skin-role" class="hero-role-tag">ASSAULT</div>
+        <div id="hero-skin-name" class="hero-skin-name">VANGUARD</div>
+        <div id="hero-weapon-name" class="hero-weapon-name">M416 · D-EAGLE</div>
+        <div class="hero-spin-hint">⇄ DRAG TO ROTATE</div>
+      </aside>
+
+      <!-- Bottom Skin & Weapon Dock (All Skins Below the Player!) -->
+      <footer class="bgmi-bottom-dock">
+        <div class="dock-row">
+          <div class="dock-group">
+            <span class="dock-lbl">SKINS</span>
+            <div id="operator-grid" class="dock-cards"></div>
+          </div>
+          <div class="dock-divider"></div>
+          <div class="dock-group">
+            <span class="dock-lbl">GUNS</span>
+            <div id="weapon-grid" class="dock-cards"></div>
+          </div>
+        </div>
+        <div class="creator-credit">CREATED BY <span class="heart">❤️</span> <strong>SHUBHANSHU</strong></div>
+      </footer>
     </div>
 
     <!-- Multiplayer Room Lobby -->

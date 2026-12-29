@@ -148,14 +148,54 @@ export class GameEngine {
     this.botSyncAccum = 0;
     this.hudAccum = 0;
 
-    // Operator preview stage (used while on title/loadout screen!)
-    this.previewGroup = new THREE.Group();
-    this.previewGroup.position.set(0, 120, 0);
-    this.scene.add(this.previewGroup);
+    // BGMI-style 3D Lobby Hero Stage (open courtyard overlooking warehouse & houses)
+    this.lobbyStage = new THREE.Group();
+    this.lobbyStage.position.set(0, 0, 23);
+    this.scene.add(this.lobbyStage);
+
+    const pedBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.18, 1.32, 0.14, 36),
+      new THREE.MeshStandardMaterial({ color: 0x1a222c, roughness: 0.42, metalness: 0.72 })
+    );
+    pedBase.position.y = 0.07;
+    pedBase.receiveShadow = true;
+    this.lobbyStage.add(pedBase);
+
+    const pedRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.12, 1.24, 48),
+      new THREE.MeshBasicMaterial({ color: 0xf5b82e, side: THREE.DoubleSide })
+    );
+    pedRing.rotation.x = -Math.PI / 2;
+    pedRing.position.y = 0.145;
+    this.lobbyStage.add(pedRing);
+
+    const pedInner = new THREE.Mesh(
+      new THREE.RingGeometry(0.76, 0.80, 40),
+      new THREE.MeshBasicMaterial({ color: 0x2d8eff, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+    );
+    pedInner.rotation.x = -Math.PI / 2;
+    pedInner.position.y = 0.146;
+    this.lobbyStage.add(pedInner);
+
+    this.lobbyLight = new THREE.PointLight(0xffe7b8, 2.2, 8);
+    this.lobbyLight.position.set(1.6, 2.4, 2.2);
+    this.lobbyStage.add(this.lobbyLight);
+
+    this.lobbyRimLight = new THREE.PointLight(0x52a3ff, 1.8, 7);
+    this.lobbyRimLight.position.set(-1.8, 1.9, -1.6);
+    this.lobbyStage.add(this.lobbyRimLight);
+
+    this.lobbyHero = null;
+    this.lobbyYaw = 0.28;
+    this.lobbyYawTarget = 0.28;
+    this.lobbyTime = 0;
+    this.lobbyOpId = 'vanguard';
+    this.lobbyWeaponId = 'm416';
 
     this.buildLighting();
     this.buildWorld();
     this.initMuzzleFlash();
+    this.setLobbyPreview('vanguard', 'm416');
     this.bindEvents();
 
     this.clock = new THREE.Clock();
@@ -1147,6 +1187,46 @@ export class GameEngine {
   }
 
   // -------------------------------------------------------------------------
+  // BGMI-Style Lobby 3D Operator Preview
+  // -------------------------------------------------------------------------
+
+  setLobbyPreview(operatorId, weaponId) {
+    this.lobbyOpId = operatorId || this.lobbyOpId || 'vanguard';
+    this.lobbyWeaponId = weaponId || this.lobbyWeaponId || 'm416';
+    if (this.lobbyHero) {
+      this.lobbyStage.remove(this.lobbyHero.root);
+      this.lobbyHero = null;
+    }
+    const op = this.assets.cloneOperator(this.lobbyOpId, 'blue');
+    const gun = this.assets.cloneWeapon(this.lobbyWeaponId);
+    if (op.parts.ArmR) {
+      gun.position.set(0.0, -0.31, 0.25);
+      gun.scale.setScalar(0.92);
+      op.parts.ArmR.add(gun);
+      op.parts.ArmR.rotation.x = -0.34;
+      op.parts.ArmR.rotation.y = 0.14;
+    } else {
+      gun.position.set(0.24, 1.05, 0.34);
+      gun.scale.setScalar(0.92);
+      op.root.add(gun);
+    }
+    if (op.parts.ArmL) {
+      op.parts.ArmL.rotation.x = -0.22;
+      op.parts.ArmL.rotation.z = 0.12;
+    }
+    if (op.parts.LegL) op.parts.LegL.rotation.y = 0.08;
+    if (op.parts.LegR) op.parts.LegR.rotation.y = -0.08;
+    op.root.position.set(0, 0.14, 0);
+    op.root.rotation.y = this.lobbyYaw;
+    this.lobbyStage.add(op.root);
+    this.lobbyHero = op;
+  }
+
+  rotateLobbyHero(deltaX) {
+    this.lobbyYawTarget += deltaX * 0.011;
+  }
+
+  // -------------------------------------------------------------------------
   // Main Loop
   // -------------------------------------------------------------------------
 
@@ -1154,8 +1234,41 @@ export class GameEngine {
     this.rafId = requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, this.clock.getDelta());
 
-    if (this.mode === 'menu' || this.mode === 'ended') {
-      // Sweeping cinematic drone flyover over the sunlit Blender compound!
+    if (this.mode === 'menu') {
+      this.lobbyStage.visible = true;
+      this.vmMount.visible = false;
+      this.lobbyTime += dt;
+      this.lobbyYaw += (this.lobbyYawTarget - this.lobbyYaw) * Math.min(1, dt * 10);
+      if (this.lobbyHero) {
+        this.lobbyHero.root.rotation.y = this.lobbyYaw;
+        // Subtle heroic breathing & glance idle
+        const breath = Math.sin(this.lobbyTime * 2.1) * 0.018;
+        this.lobbyHero.root.position.y = 0.14 + breath * 0.4;
+        if (this.lobbyHero.parts.Torso) {
+          this.lobbyHero.parts.Torso.rotation.x = Math.sin(this.lobbyTime * 2.1) * 0.025;
+        }
+        if (this.lobbyHero.parts.Head) {
+          this.lobbyHero.parts.Head.rotation.y = Math.sin(this.lobbyTime * 0.9) * 0.12;
+        }
+      }
+      // Frame FULL operator body cleanly above the bottom skin dock!
+      const isNarrow = window.innerWidth / Math.max(1, window.innerHeight) < 1.0;
+      const dist = isNarrow ? 4.4 : 3.55;
+      const targetFov = isNarrow ? 54 : 46;
+      if (Math.abs(this.camera.fov - targetFov) > 0.2) {
+        this.camera.fov = targetFov;
+        this.camera.updateProjectionMatrix();
+      }
+      const swayX = Math.sin(this.lobbyTime * 0.45) * 0.18;
+      this.camera.position.set(swayX, 1.38, 23 + dist);
+      // Look slightly low so the full player sits in upper-center clear zone above the skin bar
+      this.camera.lookAt(0, 0.72, 23);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    if (this.mode === 'ended') {
+      this.lobbyStage.visible = false;
       this.flyAngle += dt * 0.14;
       const rad = 40;
       this.camera.position.set(Math.cos(this.flyAngle) * rad, 18.5 + Math.sin(this.flyAngle * 2) * 2.5, Math.sin(this.flyAngle) * rad);
@@ -1165,6 +1278,7 @@ export class GameEngine {
       return;
     }
 
+    this.lobbyStage.visible = false;
     this.vmMount.visible = this.self.alive;
 
     // Match timer (offline)

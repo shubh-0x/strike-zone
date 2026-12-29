@@ -6,7 +6,7 @@ import { AssetStore } from './game/assets.js';
 import { NetworkClient } from './game/network.js';
 import { GameEngine } from './game/engine.js';
 import { OPERATORS, WEAPONS, PRIMARY_WEAPON_IDS, ARENA_HALF_X, ARENA_HALF_Z } from './game/constants.js';
-import { ACTION_ICONS, WEAPON_ICONS } from './game/icons.js';
+import { ACTION_ICONS, WEAPON_ICONS, OPERATOR_ICONS } from './game/icons.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -37,16 +37,36 @@ function mountActionIcons() {
 // Loadout Chips
 // ---------------------------------------------------------------------------
 
+function updateStartMeta() {
+  const el = $('start-meta');
+  if (el) el.textContent = `${selectedTeamSize}v${selectedTeamSize} · ${selectedKillLimit} KILLS · BOTS`;
+}
+
 function renderLoadoutSelectors() {
+  const activeOp = OPERATORS.find((o) => o.id === selectedOp) || OPERATORS[0];
+  const activeW = WEAPONS[selectedWeapon] || WEAPONS.m416;
+
+  const avatar = $('profile-avatar');
+  if (avatar) avatar.innerHTML = OPERATOR_ICONS[activeOp.id] || '';
+  const roleEl = $('hero-skin-role');
+  if (roleEl) roleEl.textContent = activeOp.role;
+  const nameEl = $('hero-skin-name');
+  if (nameEl) nameEl.textContent = activeOp.name;
+  const wepEl = $('hero-weapon-name');
+  if (wepEl) wepEl.textContent = `${activeW.name} · D-EAGLE`;
+
   const opGrid = $('operator-grid');
   opGrid.innerHTML = '';
   for (const op of OPERATORS) {
     const btn = document.createElement('button');
-    btn.className = `chip ${op.id === selectedOp ? 'active' : ''}`;
-    btn.innerHTML = `<strong>${op.name}</strong><small>${op.role}</small>`;
+    btn.className = `skin-card ${op.id === selectedOp ? 'active' : ''}`;
+    btn.innerHTML = `<span class="op-icon">${OPERATOR_ICONS[op.id] || ''}</span><strong>${op.name}</strong>`;
+    btn.setAttribute('aria-label', `${op.name} (${op.role})`);
+    btn.title = `${op.name} — ${op.role}`;
     btn.addEventListener('click', () => {
       selectedOp = op.id;
       renderLoadoutSelectors();
+      engine?.setLobbyPreview(selectedOp, selectedWeapon);
       if (network?.room) network.selectLoadout({ operator: selectedOp });
     });
     opGrid.appendChild(btn);
@@ -57,17 +77,61 @@ function renderLoadoutSelectors() {
   for (const wid of PRIMARY_WEAPON_IDS) {
     const w = WEAPONS[wid];
     const btn = document.createElement('button');
-    btn.className = `chip weapon-chip ${wid === selectedWeapon ? 'active' : ''}`;
-    btn.innerHTML = `<span class="gun-icon chip-gun">${WEAPON_ICONS[wid] || ''}</span><strong>${w.name}</strong>`;
+    btn.className = `skin-card ${wid === selectedWeapon ? 'active' : ''}`;
+    btn.innerHTML = `<span class="gun-icon">${WEAPON_ICONS[wid] || ''}</span><strong>${w.name}</strong>`;
     btn.setAttribute('aria-label', `${w.name} (${w.category})`);
     btn.title = `${w.name} — ${w.category}`;
     btn.addEventListener('click', () => {
       selectedWeapon = wid;
       renderLoadoutSelectors();
+      engine?.setLobbyPreview(selectedOp, selectedWeapon);
       if (network?.room) network.selectLoadout({ weapon: selectedWeapon });
     });
     wGrid.appendChild(btn);
   }
+  updateStartMeta();
+}
+
+function bindHeroDragRotate() {
+  const zone = $('hero-drag-zone');
+  if (!zone) return;
+  let dragging = false;
+  let lastX = 0;
+
+  zone.addEventListener('mousedown', (e) => {
+    dragging = true;
+    lastX = e.clientX;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    engine?.rotateLobbyHero(e.clientX - lastX);
+    lastX = e.clientX;
+  });
+  window.addEventListener('mouseup', () => {
+    dragging = false;
+  });
+
+  let touchId = null;
+  zone.addEventListener('touchstart', (e) => {
+    if (touchId !== null) return;
+    const t = e.changedTouches[0];
+    touchId = t.identifier;
+    lastX = t.clientX;
+  }, { passive: true });
+  zone.addEventListener('touchmove', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier !== touchId) continue;
+      engine?.rotateLobbyHero(t.clientX - lastX);
+      lastX = t.clientX;
+    }
+  }, { passive: true });
+  const end = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === touchId) touchId = null;
+    }
+  };
+  zone.addEventListener('touchend', end);
+  zone.addEventListener('touchcancel', end);
 }
 
 // ---------------------------------------------------------------------------
@@ -555,6 +619,8 @@ async function init() {
   });
 
   bindMobileControls();
+  bindHeroDragRotate();
+  engine.setLobbyPreview(selectedOp, selectedWeapon);
 
   // Segmented selectors
   document.querySelectorAll('#kill-limit-group .seg-btn').forEach((b) => {
@@ -562,6 +628,7 @@ async function init() {
       selectedKillLimit = Number(b.dataset.val);
       document.querySelectorAll('#kill-limit-group .seg-btn').forEach((x) => x.classList.remove('active'));
       b.classList.add('active');
+      updateStartMeta();
     });
   });
   document.querySelectorAll('#team-size-group .seg-btn').forEach((b) => {
@@ -569,6 +636,7 @@ async function init() {
       selectedTeamSize = Number(b.dataset.val);
       document.querySelectorAll('#team-size-group .seg-btn').forEach((x) => x.classList.remove('active'));
       b.classList.add('active');
+      updateStartMeta();
     });
   });
 
