@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0d131a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c1218'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23f5b82e' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23f5b82e'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="STRIKE ZONE — 3D 4v4 Team Deathmatch multiplayer mobile shooter built with custom Blender models, enterable houses, warehouse, machine guns, shotgun, pistol, and smart bots."
+    />
+    <title>STRIKE ZONE — 4v4 3D TDM</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Portrait Orientation Lock (Blocks game until phone is rotated to landscape) -->
+    <div id="rotate-overlay" class="rotate-overlay" aria-live="polite">
+      <div class="rotate-card">
+        <div class="phone-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" draggable="false">
+            <rect x="20" y="8" width="24" height="44" rx="5" />
+            <circle cx="32" cy="45" r="2" fill="currentColor" stroke="none" />
+            <path d="M51 22a20 20 0 0 1-3 22" stroke="#f5b82e" />
+            <path d="M44 42l4 2 1-4" stroke="#f5b82e" />
+          </svg>
+        </div>
+        <h2>ROTATE PHONE TO LANDSCAPE</h2>
+        <p>Turn your phone sideways to play STRIKE ZONE</p>
+        <button id="btn-rotate-fullscreen" class="btn btn-primary rotate-btn">
+          FULLSCREEN &amp; ROTATE
+        </button>
+      </div>
+    </div>
+
+    <canvas id="game-canvas" aria-label="Strike Zone 3D Arena"></canvas>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="overlay loading-overlay">
+      <div class="loading-box">
+        <div class="brand-tag">4v4 TEAM DEATHMATCH</div>
+        <h1 class="loading-title">STRIKE ZONE</h1>
+        <div class="loading-track">
+          <div id="loading-fill" class="loading-fill"></div>
+        </div>
+        <div id="loading-text" class="loading-text">Loading Blender 3D models...</div>
+      </div>
+    </div>
+
+    <!-- Main Menu / Loadout over Live 3D Flyover -->
+    <div id="menu-screen" class="overlay menu-overlay hidden">
+      <div class="menu-scrim"></div>
+      <button id="btn-fullscreen-menu" class="fs-float-btn" type="button" aria-label="Toggle Fullscreen">
+        ⛶ FULLSCREEN
+      </button>
+      <div class="menu-layout">
+        <header class="menu-header">
+          <div class="brand-tag">BLENDER 3D · MOBILE &amp; DESKTOP</div>
+          <h1 class="game-logo">STRIKE <span>ZONE</span></h1>
+          <div id="server-status" class="server-status">Checking multiplayer server...</div>
+        </header>
+
+        <div class="menu-grid">
+          <!-- Loadout Card -->
+          <section class="panel loadout-panel" aria-label="Loadout Selection">
+            <div class="field-row">
+              <label for="player-name">CALLSIGN</label>
+              <input id="player-name" type="text" maxlength="14" value="OPERATOR" autocomplete="off" />
+            </div>
+
+            <div class="section-label">OPERATOR MODEL</div>
+            <div id="operator-grid" class="chip-grid four-col"></div>
+
+            <div class="section-label">PRIMARY WEAPON <span class="muted">· SIDEARM: D-EAGLE</span></div>
+            <div id="weapon-grid" class="chip-grid four-col"></div>
+
+            <div class="field-row inline-opts">
+              <div class="opt-group">
+                <span class="section-label">KILL TARGET</span>
+                <div class="seg-btns" id="kill-limit-group">
+                  <button data-val="20" class="seg-btn">20</button>
+                  <button data-val="40" class="seg-btn active">40</button>
+                  <button data-val="60" class="seg-btn">60</button>
+                </div>
+              </div>
+              <div class="opt-group">
+                <span class="section-label">MATCH SIZE</span>
+                <div class="seg-btns" id="team-size-group">
+                  <button data-val="1" class="seg-btn">1v1</button>
+                  <button data-val="2" class="seg-btn">2v2</button>
+                  <button data-val="4" class="seg-btn active">4v4</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Play Actions Card -->
+          <section class="panel actions-panel" aria-label="Game Modes">
+            <button id="btn-instant" class="btn btn-primary btn-lg">
+              PLAY NOW
+              <small>Instant TDM vs Smart Bots</small>
+            </button>
+
+            <div class="divider"><span>MULTIPLAYER ROOMS (FRIENDS)</span></div>
+
+            <button id="btn-create-room" class="btn btn-accent">
+              CREATE ROOM
+              <small>Host 4v4 · Auto Bot Fill</small>
+            </button>
+
+            <div class="join-row">
+              <input id="room-code-input" type="text" maxlength="6" placeholder="ROOM CODE" />
+              <button id="btn-join-room" class="btn btn-secondary">JOIN</button>
+            </div>
+            <div id="menu-error" class="menu-error hidden"></div>
+
+            <div class="controls-hint">
+              <span><b>Mobile:</b> Thumbstick · Drag Aim · Fire · ADS</span>
+              <span><b>PC:</b> WASD · Mouse · LMB · RMB · R · C · Space</span>
+            </div>
+          </section>
+        </div>
+
+        <footer class="creator-credit">CREATED BY <span class="heart">❤️</span> <strong>SHUBHANSHU</strong></footer>
+      </div>
+    </div>
+
+    <!-- Multiplayer Room Lobby -->
+    <div id="lobby-screen" class="overlay menu-overlay hidden">
+      <div class="menu-scrim"></div>
+      <div class="lobby-shell panel">
+        <div class="lobby-top">
+          <div>
+            <div class="brand-tag">MULTIPLAYER ROOM</div>
+            <div class="room-code-row">
+              <span id="lobby-code" class="room-code">------</span>
+              <button id="btn-copy-code" class="btn btn-mini">COPY</button>
+            </div>
+          </div>
+          <div class="lobby-actions-top">
+            <button id="btn-switch-team" class="btn btn-secondary">SWITCH TEAM</button>
+            <button id="btn-leave-room" class="btn btn-danger-ghost">LEAVE</button>
+          </div>
+        </div>
+
+        <div class="teams-grid">
+          <div class="team-col team-blue">
+            <div class="team-head">TEAM ALPHA <span id="blue-count">0/4</span></div>
+            <div id="team-blue-list" class="slot-list"></div>
+          </div>
+          <div class="team-col team-red">
+            <div class="team-head">TEAM BRAVO <span id="red-count">0/4</span></div>
+            <div id="team-red-list" class="slot-list"></div>
+          </div>
+        </div>
+
+        <div class="lobby-footer">
+          <label class="toggle-chip">
+            <input type="checkbox" id="lobby-bot-fill" checked />
+            <span>Auto-fill empty slots with Bots (min 1 / max 4)</span>
+          </label>
+          <button id="btn-start-match" class="btn btn-primary btn-lg">DEPLOY MATCH</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Game Tactical HUD -->
+    <div id="hud" class="hud hidden">
+      <div id="damage-vignette" class="damage-vignette"></div>
+
+      <!-- Top Scoreboard Bar -->
+      <div class="score-bar">
+        <div class="score-team blue">
+          <span class="team-lbl">ALPHA</span>
+          <strong id="score-blue">0</strong>
+        </div>
+        <div class="score-mid">
+          <div id="match-timer" class="match-timer">05:00</div>
+          <div id="target-badge" class="target-badge">FIRST TO 40</div>
+        </div>
+        <div class="score-team red">
+          <strong id="score-red">0</strong>
+          <span class="team-lbl">BRAVO</span>
+        </div>
+      </div>
+
+      <!-- Minimap -->
+      <div class="minimap-wrap">
+        <canvas id="minimap" width="128" height="140"></canvas>
+        <div id="hud-room-tag" class="room-tag hidden"></div>
+      </div>
+
+      <!-- Killfeed & Utility Buttons -->
+      <div class="top-right-hud">
+        <div class="hud-icon-row">
+          <button id="btn-fullscreen-hud" class="icon-btn" title="Fullscreen">FULL</button>
+          <button id="btn-mute" class="icon-btn" title="Mute/Unmute">SND</button>
+          <button id="btn-score" class="icon-btn" title="Scoreboard">TAB</button>
+          <button id="btn-exit" class="icon-btn" title="Leave Match">EXIT</button>
+        </div>
+        <div id="killfeed" class="killfeed"></div>
+      </div>
+
+      <!-- Center Crosshair & Hitmarker -->
+      <div id="crosshair" class="crosshair">
+        <span class="ch top"></span>
+        <span class="ch bot"></span>
+        <span class="ch lft"></span>
+        <span class="ch rgt"></span>
+        <span class="ch dot"></span>
+      </div>
+      <div id="hitmarker" class="hitmarker hidden">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div id="ads-ring" class="ads-ring hidden"></div>
+
+      <!-- Bottom Status: HP + Weapon Slots + Ammo -->
+      <div class="bottom-hud">
+        <div class="hp-wrap">
+          <div class="hp-meta">
+            <span>HP</span>
+            <strong id="hp-val">100</strong>
+          </div>
+          <div class="hp-track">
+            <div id="hp-bar" class="hp-bar"></div>
+          </div>
+        </div>
+
+        <div class="weapon-row">
+          <button id="slot-primary" class="slot-btn active">
+            <small>1</small><span id="slot-primary-name">M416</span>
+          </button>
+          <button id="slot-secondary" class="slot-btn">
+            <small>2</small><span>D-EAGLE</span>
+          </button>
+        </div>
+
+        <div class="ammo-box">
+          <div id="reload-label" class="reload-label hidden">RELOADING...</div>
+          <div class="ammo-nums">
+            <strong id="ammo-mag">30</strong>
+            <span>/</span>
+            <em id="ammo-res">180</em>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Touch Controls -->
+      <div id="touch-layer" class="touch-layer">
+        <div id="move-zone" class="move-zone">
+          <div id="joystick-base" class="joystick-base hidden">
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+        </div>
+        <div id="look-zone" class="look-zone"></div>
+
+        <div class="touch-buttons">
+          <button id="tb-fire" class="tb tb-fire" aria-label="Fire">FIRE</button>
+          <button id="tb-ads" class="tb tb-ads" aria-label="Scope">ADS</button>
+          <button id="tb-reload" class="tb tb-sm tb-reload" aria-label="Reload">R</button>
+          <button id="tb-jump" class="tb tb-sm tb-jump" aria-label="Jump">JMP</button>
+          <button id="tb-crouch" class="tb tb-sm tb-crouch" aria-label="Crouch">CRC</button>
+        </div>
+      </div>
+
+      <!-- Respawn Overlay -->
+      <div id="respawn-overlay" class="respawn-overlay hidden">
+        <div class="respawn-title">ELIMINATED</div>
+        <div class="respawn-count">Respawning in <strong id="respawn-sec">3</strong>s</div>
+      </div>
+
+      <!-- Live Scoreboard Modal -->
+      <div id="scoreboard-modal" class="scoreboard-modal hidden">
+        <div class="panel sb-panel">
+          <div class="sb-header">
+            <span>MATCH SCOREBOARD</span>
+            <button id="btn-close-sb" class="btn btn-mini">CLOSE</button>
+          </div>
+          <div id="sb-table" class="sb-table"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Match End Overlay -->
+    <div id="end-screen" class="overlay menu-overlay hidden">
+      <div class="menu-scrim"></div>
+      <div class="panel end-panel">
+        <div id="end-result" class="end-result">VICTORY</div>
+        <div class="end-scores">
+          <span class="blue">ALPHA <strong id="end-blue">0</strong></span>
+          <span class="sep">—</span>
+          <span class="red"><strong id="end-red">0</strong> BRAVO</span>
+        </div>
+        <div id="end-table" class="sb-table"></div>
+        <div class="end-btns">
+          <button id="btn-play-again" class="btn btn-primary btn-lg">PLAY AGAIN</button>
+          <button id="btn-back-menu" class="btn btn-secondary">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
