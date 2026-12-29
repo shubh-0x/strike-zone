@@ -1205,5 +1205,122 @@ input[type="text"]:focus {
   input[type="text"] { padding: 5px 8px; font-size: 14px; }
   .creator-credit { font-size: 11px; padding: 2px 10px; }
   .controls-hint { display: none; }
+  .chip-gun svg { height: 22px; }
+}
+
+/* Vector Action Icons & Weapon Silhouettes */
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.icon-btn svg {
+  width: 100%;
+  height: 100%;
+  min-width: 18px;
+  min-height: 18px;
+  display: block;
+  pointer-events: none;
+}
+
+.fs-float-btn {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fs-float-btn svg {
+  width: 100%;
+  height: 100%;
+  min-width: 20px;
+  min-height: 20px;
+  display: block;
+  pointer-events: none;
+}
+
+.slot-btn {
+  position: relative;
+  min-width: 78px;
+  height: 40px;
+  padding: 4px 10px 4px 16px;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.slot-btn small {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.gun-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.slot-btn .gun-icon svg {
+  height: 28px;
+  width: 60px;
+  max-width: 68px;
+  display: block;
+  color: rgba(255, 255, 255, 0.94);
+  pointer-events: none;
+}
+
+.slot-btn.active .gun-icon svg {
+  color: #fff;
+}
+
+.weapon-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 4px;
+}
+
+.chip-gun svg {
+  height: 24px;
+  width: 68px;
+  max-width: 100%;
+  display: block;
+  color: rgba(243, 246, 249, 0.92);
+  pointer-events: none;
+}
+
+.weapon-chip.active .chip-gun svg {
+  color: var(--amber);
+}
+
+.kf-gun {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.kf-gun svg {
+  height: 16px;
+  width: 44px;
+  display: block;
+  color: var(--amber);
+}
+
+.kf-gun .hs {
+  font-style: normal;
+  color: #ff4242;
+  font-size: 11px;
 }
 
