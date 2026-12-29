@@ -381,7 +381,7 @@ wss.on('connection', (ws) => {
           phase: 'lobby',
           killLimit: [20, 40, 60].includes(msg.killLimit) ? msg.killLimit : 40,
           timeLimit: 300,
-          fillBots: msg.fillBots !== false,
+          fillBots: Boolean(msg.fillBots),
           isPublic: msg.isPublic !== false,
           scores: { blue: 0, red: 0 },
           endTime: 0,

@@ -241,7 +241,7 @@ export class NetworkClient {
         phase: 'lobby',
         killLimit: [20, 40, 60].includes(opts.killLimit) ? opts.killLimit : 40,
         timeLimit: 300,
-        fillBots: opts.fillBots !== false,
+        fillBots: Boolean(opts.fillBots),
         scores: { blue: 0, red: 0 },
         endTime: 0,
         players: new Map(),

@@ -157,6 +157,18 @@ function renderLobby(room) {
       rCount++;
     }
   }
+  for (let i = bCount; i < 4; i++) {
+    const empty = document.createElement('div');
+    empty.className = 'slot-item empty';
+    empty.innerHTML = `<span>Open slot</span><span class="meta">WAITING...</span>`;
+    blueEl.appendChild(empty);
+  }
+  for (let i = rCount; i < 4; i++) {
+    const empty = document.createElement('div');
+    empty.className = 'slot-item empty';
+    empty.innerHTML = `<span>Open slot</span><span class="meta">WAITING...</span>`;
+    redEl.appendChild(empty);
+  }
   $('blue-count').textContent = `${bCount}/4`;
   $('red-count').textContent = `${rCount}/4`;
 
@@ -547,7 +559,7 @@ async function init() {
       operator: selectedOp,
       weapon: selectedWeapon,
       killLimit: selectedKillLimit,
-      fillBots: true,
+      fillBots: false,
     });
   });
 

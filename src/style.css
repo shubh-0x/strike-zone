@@ -494,6 +494,12 @@ input[type="text"]:focus {
   font-style: italic;
 }
 
+.slot-item.empty {
+  opacity: 0.45;
+  background: transparent;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+}
+
 .slot-item .meta {
   font-family: var(--font-display);
   font-size: 13px;
