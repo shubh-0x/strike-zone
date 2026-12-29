@@ -1,8 +1,6 @@
 # STRIKE ZONE — 4v4 3D TDM
 
-A mobile-first 3D **4v4 Team Deathmatch** shooter inspired by BGMI TDM, built with **Three.js** and **29 custom Blender 4.0 `.glb` 3D models**.
-
-**Created by ❤️ SHUBHANSHU**
+A mobile-first 3D **4v4 Team Deathmatch** shooter inspired by TDM, built with **Three.js** and **29 custom Blender 4.0 `.glb` 3D models**.
 
 ## Features
 - **4 Distinct Blender Operator Models**: Vanguard (Assault), Breacher (Heavy), Phantom (Recon), Ghost (Spec-Ops) with articulated limbs & Blue/Red team accents.
