@@ -64,9 +64,7 @@
     <!-- Main Menu / Loadout over Live 3D Flyover -->
     <div id="menu-screen" class="overlay menu-overlay hidden">
       <div class="menu-scrim"></div>
-      <button id="btn-fullscreen-menu" class="fs-float-btn" type="button" aria-label="Toggle Fullscreen">
-        ⛶ FULLSCREEN
-      </button>
+      <button id="btn-fullscreen-menu" class="fs-float-btn" type="button" aria-label="Toggle Fullscreen" title="Fullscreen"></button>
       <div class="menu-layout">
         <header class="menu-header">
           <div class="brand-tag">BLENDER 3D · MOBILE &amp; DESKTOP</div>
@@ -207,10 +205,10 @@
       <!-- Killfeed & Utility Buttons -->
       <div class="top-right-hud">
         <div class="hud-icon-row">
-          <button id="btn-fullscreen-hud" class="icon-btn" title="Fullscreen">FULL</button>
-          <button id="btn-mute" class="icon-btn" title="Mute/Unmute">SND</button>
-          <button id="btn-score" class="icon-btn" title="Scoreboard">TAB</button>
-          <button id="btn-exit" class="icon-btn" title="Leave Match">EXIT</button>
+          <button id="btn-fullscreen-hud" class="icon-btn" aria-label="Fullscreen" title="Fullscreen"></button>
+          <button id="btn-mute" class="icon-btn" aria-label="Mute or Unmute" title="Sound"></button>
+          <button id="btn-score" class="icon-btn" aria-label="Scoreboard" title="Scoreboard"></button>
+          <button id="btn-exit" class="icon-btn" aria-label="Exit Match" title="Exit"></button>
         </div>
         <div id="killfeed" class="killfeed"></div>
       </div>
@@ -241,11 +239,11 @@
         </div>
 
         <div class="weapon-row">
-          <button id="slot-primary" class="slot-btn active">
-            <small>1</small><span id="slot-primary-name">M416</span>
+          <button id="slot-primary" class="slot-btn active" aria-label="Primary Weapon" title="Primary">
+            <small>1</small><span id="slot-primary-icon" class="gun-icon"></span>
           </button>
-          <button id="slot-secondary" class="slot-btn">
-            <small>2</small><span>D-EAGLE</span>
+          <button id="slot-secondary" class="slot-btn" aria-label="Pistol Sidearm" title="Pistol">
+            <small>2</small><span id="slot-secondary-icon" class="gun-icon"></span>
           </button>
         </div>
 
@@ -269,11 +267,11 @@
         <div id="look-zone" class="look-zone"></div>
 
         <div class="touch-buttons">
-          <button id="tb-fire" class="tb tb-fire" aria-label="Fire">FIRE</button>
-          <button id="tb-ads" class="tb tb-ads" aria-label="Scope">ADS</button>
-          <button id="tb-reload" class="tb tb-sm tb-reload" aria-label="Reload">R</button>
-          <button id="tb-jump" class="tb tb-sm tb-jump" aria-label="Jump">JMP</button>
-          <button id="tb-crouch" class="tb tb-sm tb-crouch" aria-label="Crouch">CRC</button>
+          <button id="tb-fire" class="tb tb-fire" aria-label="Fire" title="Fire"></button>
+          <button id="tb-ads" class="tb tb-ads" aria-label="Scope" title="ADS"></button>
+          <button id="tb-reload" class="tb tb-sm tb-reload" aria-label="Reload" title="Reload"></button>
+          <button id="tb-jump" class="tb tb-sm tb-jump" aria-label="Jump" title="Jump"></button>
+          <button id="tb-crouch" class="tb tb-sm tb-crouch" aria-label="Crouch" title="Crouch"></button>
         </div>
       </div>
 

@@ -877,21 +877,33 @@ input[type="text"]:focus {
   position: absolute;
   pointer-events: auto;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  background: rgba(15, 22, 30, 0.56);
+  border: 2px solid rgba(255, 255, 255, 0.36);
+  background: rgba(15, 22, 30, 0.58);
   color: #fff;
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: 0.06em;
   display: flex;
   align-items: center;
   justify-content: center;
   backdrop-filter: blur(4px);
+  padding: 0;
+  cursor: pointer;
+}
+
+.tb svg {
+  width: 64%;
+  height: 64%;
+  display: block;
+  pointer-events: none;
 }
 
 .tb:active {
   transform: scale(0.92);
   background: rgba(245, 184, 46, 0.55);
+}
+
+.tb.active {
+  border-color: var(--amber);
+  background: rgba(245, 184, 46, 0.34);
+  color: #fff;
 }
 
 .tb-fire {
@@ -901,7 +913,11 @@ input[type="text"]:focus {
   bottom: 34px;
   background: rgba(245, 184, 46, 0.42);
   border-color: var(--amber);
-  font-size: 16px;
+}
+
+.tb-fire svg {
+  width: 72%;
+  height: 72%;
 }
 
 .tb-ads {
@@ -909,18 +925,16 @@ input[type="text"]:focus {
   height: 54px;
   right: 102px;
   bottom: 92px;
-  font-size: 13px;
 }
 
 .tb-sm {
-  width: 46px;
-  height: 46px;
-  font-size: 12px;
+  width: 48px;
+  height: 48px;
 }
 
 .tb-reload { right: 98px; bottom: 26px; }
 .tb-jump { right: 20px; bottom: 126px; }
-.tb-crouch { right: 152px; bottom: 72px; }
+.tb-crouch { right: 156px; bottom: 72px; }
 
 /* Hide touch controls on non-touch desktop screens unless narrow */
 @media (hover: hover) and (pointer: fine) and (min-width: 900px) {

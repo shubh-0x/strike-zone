@@ -6,6 +6,7 @@ import { AssetStore } from './game/assets.js';
 import { NetworkClient } from './game/network.js';
 import { GameEngine } from './game/engine.js';
 import { OPERATORS, WEAPONS, PRIMARY_WEAPON_IDS, ARENA_HALF_X, ARENA_HALF_Z } from './game/constants.js';
+import { ACTION_ICONS, WEAPON_ICONS } from './game/icons.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,8 +15,23 @@ let selectedWeapon = 'm416';
 let selectedKillLimit = 40;
 let selectedTeamSize = 4;
 let hitMarkerTimer = null;
+let lastPrimaryIconId = null;
 let engine = null;
 let network = null;
+
+function mountActionIcons() {
+  $('tb-fire').innerHTML = ACTION_ICONS.fire;
+  $('tb-ads').innerHTML = ACTION_ICONS.ads;
+  $('tb-reload').innerHTML = ACTION_ICONS.reload;
+  $('tb-jump').innerHTML = ACTION_ICONS.jump;
+  $('tb-crouch').innerHTML = ACTION_ICONS.crouch;
+  $('btn-mute').innerHTML = ACTION_ICONS.soundOn;
+  $('btn-score').innerHTML = ACTION_ICONS.scoreboard;
+  $('btn-exit').innerHTML = ACTION_ICONS.exit;
+  $('slot-secondary-icon').innerHTML = WEAPON_ICONS.deagle;
+  $('slot-primary-icon').innerHTML = WEAPON_ICONS[selectedWeapon] || WEAPON_ICONS.m416;
+  lastPrimaryIconId = selectedWeapon;
+}
 
 // ---------------------------------------------------------------------------
 // Loadout Chips
@@ -41,8 +57,10 @@ function renderLoadoutSelectors() {
   for (const wid of PRIMARY_WEAPON_IDS) {
     const w = WEAPONS[wid];
     const btn = document.createElement('button');
-    btn.className = `chip ${wid === selectedWeapon ? 'active' : ''}`;
-    btn.innerHTML = `<strong>${w.name}</strong><small>${w.category}</small>`;
+    btn.className = `chip weapon-chip ${wid === selectedWeapon ? 'active' : ''}`;
+    btn.innerHTML = `<span class="gun-icon chip-gun">${WEAPON_ICONS[wid] || ''}</span><strong>${w.name}</strong>`;
+    btn.setAttribute('aria-label', `${w.name} (${w.category})`);
+    btn.title = `${w.name} — ${w.category}`;
     btn.addEventListener('click', () => {
       selectedWeapon = wid;
       renderLoadoutSelectors();
@@ -373,8 +391,15 @@ function updateFullscreenButtons() {
   const active = isFullscreen();
   const menuBtn = $('btn-fullscreen-menu');
   const hudBtn = $('btn-fullscreen-hud');
-  if (menuBtn) menuBtn.textContent = active ? '✕ EXIT FULL' : '⛶ FULLSCREEN';
-  if (hudBtn) hudBtn.textContent = active ? 'XFS' : 'FULL';
+  const icon = active ? ACTION_ICONS.exitFullscreen : ACTION_ICONS.fullscreen;
+  if (menuBtn) {
+    menuBtn.innerHTML = icon;
+    menuBtn.title = active ? 'Exit Fullscreen' : 'Fullscreen';
+  }
+  if (hudBtn) {
+    hudBtn.innerHTML = icon;
+    hudBtn.title = active ? 'Exit Fullscreen' : 'Fullscreen';
+  }
 }
 
 function bindFullscreenControls() {
@@ -401,6 +426,7 @@ function bindFullscreenControls() {
 
 async function init() {
   bindPopupGuards();
+  mountActionIcons();
   bindFullscreenControls();
   renderLoadoutSelectors();
 
@@ -474,11 +500,11 @@ async function init() {
     onKillFeed: (kf) => {
       const feed = $('killfeed');
       const div = document.createElement('div');
-      const wName = WEAPONS[kf.weapon]?.name || (kf.weapon || '').toUpperCase();
+      const wid = WEAPON_ICONS[kf.weapon] ? kf.weapon : 'm416';
       div.className = 'kf-item';
       div.innerHTML = `
         <span class="${kf.killerTeam}">${kf.killerName}</span>
-        <span class="wep">[${wName}${kf.head ? ' ★' : ''}]</span>
+        <span class="kf-gun">${WEAPON_ICONS[wid]}${kf.head ? '<i class="hs">★</i>' : ''}</span>
         <span class="${kf.victimTeam}">${kf.victimName}</span>
       `;
       feed.prepend(div);
@@ -498,9 +524,14 @@ async function init() {
       bar.style.width = `${st.hp}%`;
       bar.style.background = st.hp > 50 ? '#34d399' : st.hp > 25 ? '#f5b82e' : '#ff4242';
 
-      $('slot-primary-name').textContent = WEAPONS[st.self.primaryId].name;
+      if (lastPrimaryIconId !== st.self.primaryId) {
+        lastPrimaryIconId = st.self.primaryId;
+        $('slot-primary-icon').innerHTML = WEAPON_ICONS[lastPrimaryIconId] || WEAPON_ICONS.m416;
+      }
       $('slot-primary').classList.toggle('active', st.slot === 'primary');
       $('slot-secondary').classList.toggle('active', st.slot === 'secondary');
+      $('tb-ads').classList.toggle('active', !!st.ads);
+      $('tb-crouch').classList.toggle('active', !!st.crouch);
       $('ammo-mag').textContent = st.mag;
       $('ammo-res').textContent = st.res;
       $('reload-label').classList.toggle('hidden', !st.reloading);
@@ -615,7 +646,8 @@ async function init() {
   bindSlot('slot-secondary', 'secondary');
   $('btn-mute').addEventListener('click', () => {
     engine.sound.muted = !engine.sound.muted;
-    $('btn-mute').textContent = engine.sound.muted ? 'OFF' : 'SND';
+    $('btn-mute').innerHTML = engine.sound.muted ? ACTION_ICONS.soundOff : ACTION_ICONS.soundOn;
+    $('btn-mute').title = engine.sound.muted ? 'Unmute' : 'Mute';
   });
   $('btn-score').addEventListener('click', () => {
     renderScoreTable('sb-table', engine.getScoreboard());
