@@ -206,7 +206,7 @@ export const WEAPONS = {
   usp: {
     id: 'usp',
     name: 'USP-S',
-    category: 'PISTOL · SILENCED',
+    category: 'SILENCED',
     slot: 'secondary',
     model: 'gun_usp.glb',
     damage: 28,

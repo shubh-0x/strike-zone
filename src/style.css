@@ -1770,12 +1770,16 @@ input[type="text"]:focus {
 .sniper-scope {
   position: fixed;
   inset: 0;
-  z-index: 21;
+  z-index: 1;
   pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: center;
   background: radial-gradient(circle at center, transparent 0%, transparent 28vmin, rgba(0, 0, 0, 0.96) 30vmin, #000 100%);
+}
+
+.score-bar, .minimap-wrap, .top-right-hud {
+  z-index: 23;
 }
 
 .scope-ring {
