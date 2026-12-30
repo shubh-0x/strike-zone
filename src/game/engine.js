@@ -78,7 +78,7 @@ export class GameEngine {
     this.scene.background = new THREE.Color(0x98c9f0);
     this.scene.fog = new THREE.FogExp2(0xcfdce6, 0.0046);
 
-    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 320);
+    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.12, 220);
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
@@ -171,7 +171,7 @@ export class GameEngine {
       new THREE.MeshBasicMaterial({ color: 0xf5b82e, side: THREE.DoubleSide })
     );
     pedRing.rotation.x = -Math.PI / 2;
-    pedRing.position.y = 0.145;
+    pedRing.position.y = 0.15;
     this.lobbyStage.add(pedRing);
 
     const pedInner = new THREE.Mesh(
@@ -179,7 +179,7 @@ export class GameEngine {
       new THREE.MeshBasicMaterial({ color: 0x2d8eff, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
     );
     pedInner.rotation.x = -Math.PI / 2;
-    pedInner.position.y = 0.146;
+    pedInner.position.y = 0.158;
     this.lobbyStage.add(pedInner);
 
     this.lobbyLight = new THREE.PointLight(0xffe7b8, 2.2, 8);
@@ -196,6 +196,7 @@ export class GameEngine {
     this.lobbyTime = 0;
     this.lobbyOpId = 'vanguard';
     this.lobbyWeaponId = 'm416';
+    this.autoFire = false;
 
     this.buildLighting();
     this.buildWorld();
@@ -228,7 +229,8 @@ export class GameEngine {
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
     sun.shadow.camera.bottom = -d;
-    sun.shadow.bias = -0.0005;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.045;
     this.scene.add(sun);
 
     const fill = new THREE.DirectionalLight(0x9bc4ef, 0.42);
@@ -382,6 +384,38 @@ export class GameEngine {
   setFiring(on) {
     this.sound.unlock();
     this.firing = on;
+  }
+
+  setAutoFire(on) {
+    this.autoFire = !!on;
+  }
+
+  isAimingAtEnemy() {
+    if (!this.self.alive || this.mode !== 'playing') return false;
+    if (this.gameMode === 'cs' && this.roundPhase !== 'playing') return false;
+    const w = this.getActiveWeapon();
+    const eyeY = this.self.y + (this.self.crouch ? EYE_CROUCH : EYE_STAND);
+    const ox = this.self.x;
+    const oy = eyeY;
+    const oz = this.self.z;
+    const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(this.self.pitch, this.self.yaw, 0, 'YXZ'));
+    const wallDist = this.raycastWorld(ox, oy, oz, dir.x, dir.y, dir.z, w.range);
+    const pad = 0.08;
+    for (const a of this.actors.values()) {
+      if (!a.alive || a.team === this.self.team) continue;
+      const hTotal = (a.crouch ? 0.96 : 1.38) + 0.38;
+      const box = {
+        minX: a.x - 0.38 - pad,
+        maxX: a.x + 0.38 + pad,
+        minY: a.y,
+        maxY: a.y + hTotal + pad,
+        minZ: a.z - 0.38 - pad,
+        maxZ: a.z + 0.38 + pad,
+      };
+      const t = rayIntersectAABB(ox, oy, oz, dir.x, dir.y, dir.z, box, wallDist);
+      if (t !== null && t < wallDist) return true;
+    }
+    return false;
   }
 
   toggleAds() {
@@ -1557,6 +1591,7 @@ export class GameEngine {
         reloadPct: this.self.reloading ? 1 - this.self.reloadTimer / w.reloadTime : 0,
         ads: this.self.ads,
         scoping: isScoping,
+        lockedEnemy: !!this.lockedEnemy,
         crouch: this.self.crouch,
         self: this.self,
         actors: [...this.actors.values()],
@@ -1626,9 +1661,12 @@ export class GameEngine {
       }
     }
 
-    // Firing cooldown & auto fire
+    // Firing cooldown, manual fire, & Auto Fire (all guns incl. sniper & pistols!)
     if (this.self.fireCooldown > 0) this.self.fireCooldown -= dt;
-    if (this.firing) this.tryFireSelf();
+    this.lockedEnemy = this.isAimingAtEnemy();
+    if (this.firing || (this.autoFire && this.lockedEnemy && !this.self.reloading)) {
+      this.tryFireSelf();
+    }
 
     // Camera position & ADS FOV zoom
     const w = this.getActiveWeapon();

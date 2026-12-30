@@ -24,7 +24,9 @@ let engine = null;
 let network = null;
 
 function mountActionIcons() {
-  $('tb-fire').innerHTML = ACTION_ICONS.fire;
+  const fk = $('fire-knob');
+  if (fk) fk.innerHTML = ACTION_ICONS.fire;
+  else $('tb-fire').innerHTML = ACTION_ICONS.fire;
   $('tb-ads').innerHTML = ACTION_ICONS.ads;
   $('tb-reload').innerHTML = ACTION_ICONS.reload;
   $('tb-jump').innerHTML = ACTION_ICONS.jump;
@@ -434,31 +436,86 @@ function bindMobileControls() {
   lookZone.addEventListener('touchend', endLook);
   lookZone.addEventListener('touchcancel', endLook);
 
-  // Fire button (also supports dragging aim while shooting!)
+  // Fire button with Free Fire-style inner joystick knob (drag to aim/headshot while firing!)
   const fireBtn = $('tb-fire');
+  const fireKnob = $('fire-knob');
   let fireTouchId = null;
+  let fireStart = { x: 0, y: 0 };
   let fireLast = { x: 0, y: 0 };
+  let fireMouseDown = false;
+
+  const moveFireKnob = (cx, cy) => {
+    const dx = cx - fireStart.x;
+    const dy = cy - fireStart.y;
+    const maxR = 26;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxR);
+    const ang = Math.atan2(dy, dx);
+    const kx = Math.cos(ang) * clamped;
+    const ky = Math.sin(ang) * clamped;
+    if (fireKnob) {
+      fireKnob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
+    }
+    fireBtn.classList.add('firing');
+  };
+
+  const resetFireKnob = () => {
+    if (fireKnob) fireKnob.style.transform = 'translate(-50%, -50%)';
+    fireBtn.classList.remove('firing');
+  };
+
   fireBtn.addEventListener('touchstart', (e) => {
     e.preventDefault();
+    e.stopPropagation();
     const t = e.changedTouches[0];
     fireTouchId = t.identifier;
+    fireStart = { x: t.clientX, y: t.clientY };
     fireLast = { x: t.clientX, y: t.clientY };
+    moveFireKnob(t.clientX, t.clientY);
     engine.setFiring(true);
   }, { passive: false });
+
   fireBtn.addEventListener('touchmove', (e) => {
     e.preventDefault();
+    e.stopPropagation();
     for (const t of e.changedTouches) {
       if (t.identifier !== fireTouchId) continue;
       engine.addTouchLook(t.clientX - fireLast.x, t.clientY - fireLast.y);
       fireLast = { x: t.clientX, y: t.clientY };
+      moveFireKnob(t.clientX, t.clientY);
     }
   }, { passive: false });
+
   const endFire = () => {
     fireTouchId = null;
+    resetFireKnob();
     engine.setFiring(false);
   };
   fireBtn.addEventListener('touchend', endFire);
   fireBtn.addEventListener('touchcancel', endFire);
+
+  // Also support mouse-drag on fire button for desktop/touchscreen testing
+  fireBtn.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    fireMouseDown = true;
+    fireStart = { x: e.clientX, y: e.clientY };
+    fireLast = { x: e.clientX, y: e.clientY };
+    moveFireKnob(e.clientX, e.clientY);
+    engine.setFiring(true);
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!fireMouseDown) return;
+    engine.addTouchLook(e.clientX - fireLast.x, e.clientY - fireLast.y);
+    fireLast = { x: e.clientX, y: e.clientY };
+    moveFireKnob(e.clientX, e.clientY);
+  });
+  window.addEventListener('mouseup', () => {
+    if (!fireMouseDown) return;
+    fireMouseDown = false;
+    resetFireKnob();
+    engine.setFiring(false);
+  });
 
   $('tb-ads').addEventListener('touchstart', (e) => { e.preventDefault(); engine.toggleAds(); }, { passive: false });
   $('tb-reload').addEventListener('touchstart', (e) => { e.preventDefault(); engine.reload(); }, { passive: false });
@@ -566,6 +623,32 @@ async function init() {
   mountActionIcons();
   bindFullscreenControls();
   renderLoadoutSelectors();
+
+  // Auto-save & restore player name across visits
+  const nameInput = $('player-name');
+  try {
+    const savedName = localStorage.getItem('sz_player_name');
+    if (savedName && savedName.trim()) {
+      nameInput.value = savedName.trim().slice(0, 14);
+    }
+  } catch {}
+  const savePlayerName = () => {
+    try {
+      const v = nameInput.value.trim().slice(0, 14);
+      if (v) localStorage.setItem('sz_player_name', v);
+      else localStorage.removeItem('sz_player_name');
+    } catch {}
+  };
+  nameInput.addEventListener('input', savePlayerName);
+  nameInput.addEventListener('change', savePlayerName);
+
+  // Restore Auto Fire checkbox preference
+  const autoFireEl = $('auto-fire-toggle');
+  if (autoFireEl) {
+    try {
+      autoFireEl.checked = localStorage.getItem('sz_autofire') === '1';
+    } catch {}
+  }
 
   network = new NetworkClient({
     onConnection: (ok, reason) => {
@@ -703,8 +786,10 @@ async function init() {
       $('ammo-res').textContent = st.res;
       $('reload-label').classList.toggle('hidden', !st.reloading);
       $('sniper-scope').classList.toggle('hidden', !st.scoping);
+      $('sniper-scope').classList.toggle('locked', !!st.lockedEnemy);
       $('crosshair').classList.toggle('hidden', !!st.scoping);
       $('crosshair').classList.toggle('ads', st.ads);
+      $('crosshair').classList.toggle('locked', !!st.lockedEnemy);
 
       const showElim = !st.alive && !(st.gameMode === 'cs' && st.roundPhase === 'buy');
       $('respawn-overlay').classList.toggle('hidden', !showElim);
@@ -734,6 +819,16 @@ async function init() {
 
   bindMobileControls();
   bindHeroDragRotate();
+  if (autoFireEl) {
+    engine.setAutoFire(autoFireEl.checked);
+    autoFireEl.addEventListener('change', (e) => {
+      const on = !!e.target.checked;
+      engine.setAutoFire(on);
+      try {
+        localStorage.setItem('sz_autofire', on ? '1' : '0');
+      } catch {}
+    });
+  }
   engine.setLobbyPreview(selectedOp, selectedWeapon);
 
   // Mode toggle (TDM vs Free Fire Clash Squad)

@@ -736,14 +736,14 @@ def build_house_compound_2f():
     add_bevel_box("deck", (W + 0.4, D + 0.4, 0.28), (0, 0, roof_z + 0.14), bevel=0.02, mat=m["concrete_dark"])
     # Parapet waist-high tactical cover walls on roof (leave gap on +X edge for stair landing!)
     pz = roof_z + 0.28
-    add_bevel_box("par_f", (W + 0.2, 0.30, 1.05), (0, -D * 0.5 + 0.12, pz + 0.525), bevel=0.02, mat=m["stucco_cream"])
-    add_bevel_box("par_b", (W + 0.2, 0.30, 1.05), (0, D * 0.5 - 0.12, pz + 0.525), bevel=0.02, mat=m["stucco_cream"])
-    add_bevel_box("par_l", (0.30, D - 0.2, 1.05), (-W * 0.5 + 0.12, 0, pz + 0.525), bevel=0.02, mat=m["stucco_cream"])
-    add_bevel_box("par_r1", (0.30, 3.6, 1.05), (W * 0.5 - 0.12, -2.0, pz + 0.525), bevel=0.02, mat=m["stucco_cream"])
+    add_bevel_box("par_f", (W + 0.16, 0.30, 1.05), (0, -D * 0.5 + 0.12, pz + 0.525), bevel=0.02, mat=m["stucco_cream"])
+    add_bevel_box("par_b", (W + 0.16, 0.30, 1.05), (0, D * 0.5 - 0.12, pz + 0.525), bevel=0.02, mat=m["stucco_cream"])
+    add_bevel_box("par_l", (0.30, D - 0.64, 1.05), (-W * 0.5 + 0.12, 0, pz + 0.525), bevel=0.02, mat=m["stucco_cream"])
+    add_bevel_box("par_r1", (0.30, 3.4, 1.05), (W * 0.5 - 0.12, -2.0, pz + 0.525), bevel=0.02, mat=m["stucco_cream"])
     # Parapet terracotta coping cap
-    add_bevel_box("cap_f", (W + 0.36, 0.42, 0.10), (0, -D * 0.5 + 0.12, pz + 1.10), bevel=0.015, mat=m["terracotta"])
-    add_bevel_box("cap_b", (W + 0.36, 0.42, 0.10), (0, D * 0.5 - 0.12, pz + 1.10), bevel=0.015, mat=m["terracotta"])
-    add_bevel_box("cap_l", (0.42, D + 0.2, 0.10), (-W * 0.5 + 0.12, 0, pz + 1.10), bevel=0.015, mat=m["terracotta"])
+    add_bevel_box("cap_f", (W + 0.36, 0.42, 0.11), (0, -D * 0.5 + 0.12, pz + 1.11), bevel=0.015, mat=m["terracotta"])
+    add_bevel_box("cap_b", (W + 0.36, 0.42, 0.11), (0, D * 0.5 - 0.12, pz + 1.11), bevel=0.015, mat=m["terracotta"])
+    add_bevel_box("cap_l", (0.42, D - 0.42, 0.10), (-W * 0.5 + 0.12, 0, pz + 1.105), bevel=0.015, mat=m["terracotta"])
     # Rooftop small shed / sniper box + water tank + AC unit
     add_bevel_box("rbox", (3.2, 2.8, 2.35), (-2.6, 1.8, pz + 1.175), bevel=0.02, mat=m["stucco_cream"])
     add_bevel_box("rbox_roof", (3.5, 3.1, 0.16), (-2.6, 1.8, pz + 2.43), bevel=0.02, mat=m["terracotta"])
@@ -794,12 +794,12 @@ def build_warehouse():
     m = get_common_mats()
     W, D, H = 16.0, 11.4, 5.4
     T = 0.34
-    # Concrete floor slab
-    add_bevel_box("floor", (W + 0.4, D + 0.4, 0.16), (0, 0, 0.08), bevel=0.02, mat=m["concrete"])
-    # Side walls along Y (at x=+/-W/2) with wide 3.2m side doorway openings
-    add_wall_with_opening("wl", D, H, T, 'Y', (-W * 0.5 + T * 0.5, 0, 0.16), 3.4, 3.0, 0.0, m["metal_slate"], m["steel_dark"])
-    add_wall_with_opening("wr", D, H, T, 'Y', (W * 0.5 - T * 0.5, 0, 0.16), 3.4, 3.0, 0.0, m["metal_slate"], m["steel_dark"])
-    # End walls along X (at y=+/-D/2) with huge 5.8m open truck bays!
+    # Concrete floor slab (slightly wider than walls, zero z-fighting)
+    add_bevel_box("floor", (W + 0.5, D + 0.5, 0.16), (0, 0, 0.08), bevel=0.02, mat=m["concrete"])
+    # Side walls along Y (inset cleanly between wf/wb so corners never z-fight!)
+    add_wall_with_opening("wl", D - T * 2 - 0.02, H, T, 'Y', (-W * 0.5 + T * 0.5, 0, 0.16), 3.4, 3.0, 0.0, m["metal_slate"], m["steel_dark"])
+    add_wall_with_opening("wr", D - T * 2 - 0.02, H, T, 'Y', (W * 0.5 - T * 0.5, 0, 0.16), 3.4, 3.0, 0.0, m["metal_slate"], m["steel_dark"])
+    # End walls along X (at y=+/-D/2) with huge 6.2m open truck bays!
     add_wall_with_opening("wf", W, H, T, 'X', (0, -D * 0.5 + T * 0.5, 0.16), 6.2, 3.8, 0.0, m["stucco_cream"], m["metal_blue"])
     add_wall_with_opening("wb", W, H, T, 'X', (0, D * 0.5 - T * 0.5, 0.16), 6.2, 3.8, 0.0, m["stucco_cream"], m["metal_red"])
     # Exterior corrugated steel ribs on side walls
@@ -807,12 +807,12 @@ def build_warehouse():
         ry = i * 1.0
         if abs(ry) < 2.0:
             continue
-        for sx in (-W * 0.5 - 0.04, W * 0.5 + 0.04):
-            add_bevel_box(f"rib_{sx}_{i}", (0.10, 0.22, H), (sx, ry, 0.16 + H * 0.5), bevel=0.01, mat=m["steel_dark"])
-    # Interior steel I-beam columns
-    for cx in (-W * 0.5 + 0.5, W * 0.5 - 0.5):
-        for cy in (-D * 0.5 + 0.5, -2.1, 2.1, D * 0.5 - 0.5):
-            add_bevel_box("col", (0.36, 0.36, H), (cx, cy, 0.16 + H * 0.5), bevel=0.02, mat=m["steel_dark"])
+        for sx in (-W * 0.5 - 0.07, W * 0.5 + 0.07):
+            add_bevel_box(f"rib_{sx}_{i}", (0.12, 0.22, H - 0.04), (sx, ry, 0.16 + H * 0.5), bevel=0.01, mat=m["steel_dark"])
+    # Interior steel I-beam columns (clear of outer wall skin)
+    for cx in (-W * 0.5 + 0.56, W * 0.5 - 0.56):
+        for cy in (-D * 0.5 + 0.56, -2.1, 2.1, D * 0.5 - 0.56):
+            add_bevel_box("col", (0.34, 0.34, H - 0.04), (cx, cy, 0.16 + H * 0.5), bevel=0.02, mat=m["steel_dark"])
     # Pitched industrial roof with translucent center skylight strip
     rz = 0.16 + H
     add_bevel_box("rl", (W * 0.5 + 0.8, D + 1.0, 0.20), (-W * 0.25 - 0.15, 0, rz + 0.65), rot=(0, -0.16, 0), bevel=0.02, mat=m["metal_slate"])

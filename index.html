@@ -216,6 +216,12 @@
         </div>
       </div>
 
+      <!-- In-Match Auto Fire Toggle -->
+      <label class="auto-fire-chip" for="auto-fire-toggle" title="Auto-fire when crosshair aims on enemy">
+        <input type="checkbox" id="auto-fire-toggle" />
+        <span>AUTO FIRE</span>
+      </label>
+
       <!-- Minimap -->
       <div class="minimap-wrap">
         <canvas id="minimap" width="128" height="140"></canvas>
@@ -287,7 +293,7 @@
         <div id="look-zone" class="look-zone"></div>
 
         <div class="touch-buttons">
-          <button id="tb-fire" class="tb tb-fire" aria-label="Fire" title="Fire"></button>
+          <button id="tb-fire" class="tb tb-fire" aria-label="Fire" title="Fire"><span id="fire-knob" class="fire-knob"></span></button>
           <button id="tb-ads" class="tb tb-ads" aria-label="Scope" title="ADS"></button>
           <button id="tb-reload" class="tb tb-sm tb-reload" aria-label="Reload" title="Reload"></button>
           <button id="tb-jump" class="tb tb-sm tb-jump" aria-label="Jump" title="Jump"></button>
