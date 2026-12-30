@@ -86,6 +86,11 @@
 
       <!-- Left Floating Start & Room Column -->
       <aside class="bgmi-left-rail" aria-label="Match Controls">
+        <div class="seg-btns mode-toggle" id="mode-group">
+          <button data-val="tdm" class="seg-btn active">TDM</button>
+          <button data-val="cs" class="seg-btn">CLASH</button>
+        </div>
+
         <button id="btn-instant" class="bgmi-start-btn">
           <strong>START</strong>
           <small id="start-meta">4v4 · 40 KILLS · BOTS</small>
@@ -101,6 +106,11 @@
             <button data-val="20" class="seg-btn">20</button>
             <button data-val="40" class="seg-btn active">40</button>
             <button data-val="60" class="seg-btn">60</button>
+          </div>
+          <div class="seg-btns hidden" id="round-limit-group">
+            <button data-val="3" class="seg-btn active">BO 3</button>
+            <button data-val="5" class="seg-btn">BO 5</button>
+            <button data-val="7" class="seg-btn">BO 7</button>
           </div>
         </div>
 
@@ -136,6 +146,11 @@
           <div class="dock-group">
             <span class="dock-lbl">GUNS</span>
             <div id="weapon-grid" class="dock-cards"></div>
+          </div>
+          <div class="dock-divider"></div>
+          <div class="dock-group">
+            <span class="dock-lbl">PISTOL</span>
+            <div id="pistol-grid" class="dock-cards"></div>
           </div>
         </div>
         <div class="creator-credit">CREATED BY <span class="heart">❤️</span> <strong>SHUBHANSHU</strong></div>
@@ -280,10 +295,41 @@
         </div>
       </div>
 
-      <!-- Respawn Overlay -->
+      <!-- AWM Sniper Scope Reticle Overlay -->
+      <div id="sniper-scope" class="sniper-scope hidden" aria-hidden="true">
+        <div class="scope-ring">
+          <span class="scope-h"></span>
+          <span class="scope-v"></span>
+          <span class="scope-dot"></span>
+        </div>
+      </div>
+
+      <!-- Respawn / CS Spectator Overlay -->
       <div id="respawn-overlay" class="respawn-overlay hidden">
         <div class="respawn-title">ELIMINATED</div>
-        <div class="respawn-count">Respawning in <strong id="respawn-sec">3</strong>s</div>
+        <div id="respawn-count" class="respawn-count">Respawning in <strong id="respawn-sec">3</strong>s</div>
+      </div>
+
+      <!-- Free Fire Clash Squad Between-Round Gun Shop -->
+      <div id="buy-modal" class="buy-modal hidden">
+        <div class="panel buy-panel">
+          <div class="buy-top">
+            <div>
+              <div id="buy-round-title" class="buy-round-title">ROUND 1 — ALPHA WINS</div>
+              <div id="buy-score-line" class="buy-score-line">ALPHA 1 — 0 BRAVO · FIRST TO 3</div>
+            </div>
+            <div class="buy-right-meta">
+              <span class="buy-timer">NEXT IN <strong id="buy-sec">9</strong>s</span>
+              <button id="btn-buy-ready" class="btn btn-primary btn-mini">READY</button>
+            </div>
+          </div>
+
+          <div class="buy-sec-lbl">PRIMARY GUN</div>
+          <div id="buy-primary-grid" class="buy-grid"></div>
+
+          <div class="buy-sec-lbl">PISTOL</div>
+          <div id="buy-secondary-grid" class="buy-grid buy-pistols"></div>
+        </div>
       </div>
 
       <!-- Live Scoreboard Modal -->

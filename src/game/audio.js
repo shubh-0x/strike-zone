@@ -46,7 +46,29 @@ export class SoundEngine {
     const osc = this.ctx.createOscillator();
     const ogain = this.ctx.createGain();
 
-    if (kind === 'shotgun') {
+    if (kind === 'sniper') {
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2400, now);
+      filter.frequency.exponentialRampToValueAtTime(140, now + 0.42);
+      gain.gain.setValueAtTime(0.55 * atten, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(28, now + 0.28);
+      ogain.gain.setValueAtTime(0.38 * atten, now);
+      ogain.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+    } else if (kind === 'silenced') {
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(2100, now);
+      filter.Q.value = 1.6;
+      gain.gain.setValueAtTime(0.14 * atten, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.045);
+      ogain.gain.setValueAtTime(0.11 * atten, now);
+      ogain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    } else if (kind === 'shotgun') {
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(1600, now);
       filter.frequency.exponentialRampToValueAtTime(180, now + 0.24);

@@ -36,7 +36,8 @@ const MAX_PER_TEAM = 4;
 const BOT_NAMES_BLUE = ['ALPHA-REX', 'ALPHA-HAWK', 'ALPHA-KAI', 'ALPHA-NOVA'];
 const BOT_NAMES_RED = ['BRAVO-WOLF', 'BRAVO-VIPER', 'BRAVO-ZED', 'BRAVO-JAX'];
 const OPERATORS = ['vanguard', 'breacher', 'phantom', 'ghost'];
-const WEAPONS = ['m416', 'akm', 'mp5', 's12k'];
+const WEAPONS = ['m416', 'akm', 'mp5', 's12k', 'awm'];
+const SECONDARIES = ['deagle', 'usp'];
 
 const rooms = new Map();
 let nextClientId = 1;
@@ -130,6 +131,11 @@ function serializeRoom(room) {
     code: room.code,
     hostId: room.hostId,
     phase: room.phase, // 'lobby' | 'playing' | 'ended'
+    gameMode: room.gameMode || 'tdm',
+    roundLimit: room.roundLimit || 3,
+    round: room.round || 1,
+    roundPhase: room.roundPhase || 'playing',
+    buyUntil: room.buyUntil || 0,
     killLimit: room.killLimit,
     fillBots: room.fillBots,
     isPublic: room.isPublic,
@@ -171,8 +177,11 @@ function getFighter(room, id) {
 
 function startMatch(room) {
   room.phase = 'playing';
+  room.round = 1;
+  room.roundPhase = 'playing';
+  room.buyUntil = 0;
   room.scores = { blue: 0, red: 0 };
-  room.endTime = Date.now() + room.timeLimit * 1000;
+  room.endTime = Date.now() + (room.gameMode === 'cs' ? 1200 : room.timeLimit) * 1000;
   ensureBots(room);
   for (const p of room.players.values()) {
     p.hp = 100;
@@ -194,14 +203,57 @@ function endMatch(room, winner) {
   });
 }
 
+function startNextCsRound(room) {
+  if (!room || room.phase !== 'playing') return;
+  room.round++;
+  room.roundPhase = 'playing';
+  room.buyUntil = 0;
+  for (const f of [...room.players.values(), ...room.bots]) {
+    f.alive = true;
+    f.hp = 100;
+    f.respawnAt = 0;
+  }
+  broadcast(room, { type: 'round_start', round: room.round, scores: { ...room.scores }, room: serializeRoom(room) });
+}
+
+function checkCsRoundEnd(room) {
+  if (room.gameMode !== 'cs' || room.phase !== 'playing' || room.roundPhase !== 'playing') return;
+  const all = [...room.players.values(), ...room.bots];
+  const blueTotal = all.filter((f) => f.team === 'blue').length;
+  const redTotal = all.filter((f) => f.team === 'red').length;
+  if (blueTotal === 0 || redTotal === 0) return;
+  const blueAlive = all.filter((f) => f.team === 'blue' && f.alive).length;
+  const redAlive = all.filter((f) => f.team === 'red' && f.alive).length;
+  let roundWinner = null;
+  if (redAlive === 0) roundWinner = 'blue';
+  else if (blueAlive === 0) roundWinner = 'red';
+  if (!roundWinner) return;
+
+  room.scores[roundWinner] = (room.scores[roundWinner] || 0) + 1;
+  if (room.scores[roundWinner] >= room.roundLimit) {
+    endMatch(room, roundWinner);
+    return;
+  }
+  room.roundPhase = 'buy';
+  room.buyUntil = Date.now() + 9000;
+  broadcast(room, {
+    type: 'round_end',
+    winner: roundWinner,
+    round: room.round,
+    scores: { ...room.scores },
+    buyTime: 9,
+    roundLimit: room.roundLimit,
+  });
+}
+
 function applyDamage(room, attackerId, targetId, dmg, hitHead, weapon) {
-  if (room.phase !== 'playing') return;
+  if (room.phase !== 'playing' || (room.gameMode === 'cs' && room.roundPhase !== 'playing')) return;
   const target = getFighter(room, targetId);
   const attacker = getFighter(room, attackerId);
   if (!target || !target.alive) return;
   if (attacker && attacker.team === target.team) return;
 
-  const clamped = Math.max(1, Math.min(130, Number(dmg) || 0));
+  const clamped = Math.max(1, Math.min(200, Number(dmg) || 0));
   target.hp = Math.max(0, target.hp - clamped);
 
   if (target.isBot === false) {
@@ -227,11 +279,13 @@ function applyDamage(room, attackerId, targetId, dmg, hitHead, weapon) {
   if (target.hp <= 0) {
     target.alive = false;
     target.deaths++;
-    target.respawnAt = Date.now() + 3000;
+    target.respawnAt = room.gameMode === 'cs' ? 0 : Date.now() + 3000;
     if (attacker) {
       attacker.kills++;
-      room.scores[attacker.team] = (room.scores[attacker.team] || 0) + 1;
-    } else {
+      if (room.gameMode !== 'cs') {
+        room.scores[attacker.team] = (room.scores[attacker.team] || 0) + 1;
+      }
+    } else if (room.gameMode !== 'cs') {
       const opp = target.team === 'blue' ? 'red' : 'blue';
       room.scores[opp] = (room.scores[opp] || 0) + 1;
     }
@@ -249,16 +303,24 @@ function applyDamage(room, attackerId, targetId, dmg, hitHead, weapon) {
       scores: room.scores,
     });
 
-    if (room.scores.blue >= room.killLimit) endMatch(room, 'blue');
+    if (room.gameMode === 'cs') {
+      checkCsRoundEnd(room);
+    } else if (room.scores.blue >= room.killLimit) endMatch(room, 'blue');
     else if (room.scores.red >= room.killLimit) endMatch(room, 'red');
   }
 }
 
-// Tick respawns and match timer every 250ms
+// Tick respawns, CS buy phase timer, and match timer every 250ms
 setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
     if (room.phase !== 'playing') continue;
+    if (room.gameMode === 'cs') {
+      if (room.roundPhase === 'buy' && room.buyUntil && now >= room.buyUntil) {
+        startNextCsRound(room);
+      }
+      continue;
+    }
     if (now >= room.endTime) {
       const w = room.scores.blue > room.scores.red ? 'blue' : room.scores.red > room.scores.blue ? 'red' : 'draw';
       endMatch(room, w);
@@ -379,6 +441,11 @@ wss.on('connection', (ws) => {
           code,
           hostId: clientId,
           phase: 'lobby',
+          gameMode: msg.gameMode === 'cs' ? 'cs' : 'tdm',
+          roundLimit: [3, 5, 7].includes(msg.roundLimit) ? msg.roundLimit : 3,
+          round: 1,
+          roundPhase: 'playing',
+          buyUntil: 0,
           killLimit: [20, 40, 60].includes(msg.killLimit) ? msg.killLimit : 40,
           timeLimit: 300,
           fillBots: Boolean(msg.fillBots),
@@ -395,14 +462,14 @@ wss.on('connection', (ws) => {
           team: 'blue',
           operator: OPERATORS.includes(msg.operator) ? msg.operator : 'vanguard',
           weapon: WEAPONS.includes(msg.weapon) ? msg.weapon : 'm416',
-          secondary: 'deagle',
+          secondary: SECONDARIES.includes(msg.secondary) ? msg.secondary : 'deagle',
           hp: 100,
           alive: true,
           kills: 0,
           deaths: 0,
           ready: true,
           respawnAt: 0,
-          x: 0, y: 0, z: 36, yaw: Math.PI, pitch: 0, crouch: false,
+          x: 0, y: 0, z: 36, yaw: 0, pitch: 0, crouch: false,
         };
         room.players.set(clientId, player);
         ensureBots(room);
@@ -433,14 +500,14 @@ wss.on('connection', (ws) => {
           team,
           operator: OPERATORS.includes(msg.operator) ? msg.operator : 'vanguard',
           weapon: WEAPONS.includes(msg.weapon) ? msg.weapon : 'm416',
-          secondary: 'deagle',
+          secondary: SECONDARIES.includes(msg.secondary) ? msg.secondary : 'deagle',
           hp: 100,
           alive: true,
           kills: 0,
           deaths: 0,
           ready: true,
           respawnAt: 0,
-          x: 0, y: 0, z: team === 'blue' ? 36 : -36, yaw: team === 'blue' ? Math.PI : 0, pitch: 0, crouch: false,
+          x: 0, y: 0, z: team === 'blue' ? 36 : -36, yaw: team === 'blue' ? 0 : Math.PI, pitch: 0, crouch: false,
         };
         room.players.set(clientId, player);
         ensureBots(room);
@@ -473,6 +540,7 @@ wss.on('connection', (ws) => {
         if (!p) return;
         if (OPERATORS.includes(msg.operator)) p.operator = msg.operator;
         if (WEAPONS.includes(msg.weapon)) p.weapon = msg.weapon;
+        if (SECONDARIES.includes(msg.secondary)) p.secondary = msg.secondary;
         if (msg.name) p.name = String(msg.name).slice(0, 14).toUpperCase();
         broadcast(currentRoom, { type: 'room_update', room: serializeRoom(currentRoom) });
         break;
@@ -482,8 +550,17 @@ wss.on('connection', (ws) => {
         if (!currentRoom || currentRoom.hostId !== clientId) return;
         if (typeof msg.fillBots === 'boolean') currentRoom.fillBots = msg.fillBots;
         if ([20, 40, 60].includes(msg.killLimit)) currentRoom.killLimit = msg.killLimit;
+        if (msg.gameMode === 'cs' || msg.gameMode === 'tdm') currentRoom.gameMode = msg.gameMode;
+        if ([3, 5, 7].includes(msg.roundLimit)) currentRoom.roundLimit = msg.roundLimit;
         ensureBots(currentRoom);
         broadcast(currentRoom, { type: 'room_update', room: serializeRoom(currentRoom) });
+        break;
+      }
+
+      case 'skip_buy': {
+        if (currentRoom && currentRoom.hostId === clientId && currentRoom.gameMode === 'cs' && currentRoom.roundPhase === 'buy') {
+          startNextCsRound(currentRoom);
+        }
         break;
       }
 

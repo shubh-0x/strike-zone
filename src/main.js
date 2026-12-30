@@ -5,17 +5,21 @@ import './style.css';
 import { AssetStore } from './game/assets.js';
 import { NetworkClient } from './game/network.js';
 import { GameEngine } from './game/engine.js';
-import { OPERATORS, WEAPONS, PRIMARY_WEAPON_IDS, ARENA_HALF_X, ARENA_HALF_Z } from './game/constants.js';
+import { OPERATORS, WEAPONS, PRIMARY_WEAPON_IDS, SECONDARY_WEAPON_IDS, ARENA_HALF_X, ARENA_HALF_Z } from './game/constants.js';
 import { ACTION_ICONS, WEAPON_ICONS, OPERATOR_ICONS } from './game/icons.js';
 
 const $ = (id) => document.getElementById(id);
 
 let selectedOp = 'vanguard';
 let selectedWeapon = 'm416';
+let selectedSecondary = 'deagle';
+let selectedMode = 'tdm'; // 'tdm' | 'cs'
 let selectedKillLimit = 40;
+let selectedRoundLimit = 3;
 let selectedTeamSize = 4;
 let hitMarkerTimer = null;
 let lastPrimaryIconId = null;
+let lastSecondaryIconId = null;
 let engine = null;
 let network = null;
 
@@ -39,12 +43,61 @@ function mountActionIcons() {
 
 function updateStartMeta() {
   const el = $('start-meta');
-  if (el) el.textContent = `${selectedTeamSize}v${selectedTeamSize} · ${selectedKillLimit} KILLS · BOTS`;
+  if (!el) return;
+  if (selectedMode === 'cs') {
+    el.textContent = `${selectedTeamSize}v${selectedTeamSize} · FIRST TO ${selectedRoundLimit} · BOTS`;
+  } else {
+    el.textContent = `${selectedTeamSize}v${selectedTeamSize} · ${selectedKillLimit} KILLS · BOTS`;
+  }
+}
+
+function renderBuyShop() {
+  const curP = engine?.self.primaryId || selectedWeapon;
+  const curS = engine?.self.secondaryId || selectedSecondary;
+
+  const pEl = $('buy-primary-grid');
+  pEl.innerHTML = '';
+  for (const wid of PRIMARY_WEAPON_IDS) {
+    const w = WEAPONS[wid];
+    const btn = document.createElement('button');
+    btn.className = `buy-card ${wid === curP ? 'active' : ''}`;
+    btn.innerHTML = `
+      <span class="gun-icon">${WEAPON_ICONS[wid] || ''}</span>
+      <strong>${w.name}</strong>
+      <small>${w.category} · ${w.damage} DMG</small>
+    `;
+    btn.addEventListener('click', () => {
+      selectedWeapon = wid;
+      engine?.setLoadoutMidMatch(wid, null);
+      renderBuyShop();
+    });
+    pEl.appendChild(btn);
+  }
+
+  const sEl = $('buy-secondary-grid');
+  sEl.innerHTML = '';
+  for (const sid of SECONDARY_WEAPON_IDS) {
+    const w = WEAPONS[sid];
+    const btn = document.createElement('button');
+    btn.className = `buy-card ${sid === curS ? 'active' : ''}`;
+    btn.innerHTML = `
+      <span class="gun-icon">${WEAPON_ICONS[sid] || ''}</span>
+      <strong>${w.name}</strong>
+      <small>${w.category} · ${w.damage} DMG</small>
+    `;
+    btn.addEventListener('click', () => {
+      selectedSecondary = sid;
+      engine?.setLoadoutMidMatch(null, sid);
+      renderBuyShop();
+    });
+    sEl.appendChild(btn);
+  }
 }
 
 function renderLoadoutSelectors() {
   const activeOp = OPERATORS.find((o) => o.id === selectedOp) || OPERATORS[0];
   const activeW = WEAPONS[selectedWeapon] || WEAPONS.m416;
+  const activeS = WEAPONS[selectedSecondary] || WEAPONS.deagle;
 
   const avatar = $('profile-avatar');
   if (avatar) avatar.innerHTML = OPERATOR_ICONS[activeOp.id] || '';
@@ -53,7 +106,7 @@ function renderLoadoutSelectors() {
   const nameEl = $('hero-skin-name');
   if (nameEl) nameEl.textContent = activeOp.name;
   const wepEl = $('hero-weapon-name');
-  if (wepEl) wepEl.textContent = `${activeW.name} · D-EAGLE`;
+  if (wepEl) wepEl.textContent = `${activeW.name} · ${activeS.name}`;
 
   const opGrid = $('operator-grid');
   opGrid.innerHTML = '';
@@ -88,6 +141,26 @@ function renderLoadoutSelectors() {
       if (network?.room) network.selectLoadout({ weapon: selectedWeapon });
     });
     wGrid.appendChild(btn);
+  }
+
+  const pGrid = $('pistol-grid');
+  if (pGrid) {
+    pGrid.innerHTML = '';
+    for (const sid of SECONDARY_WEAPON_IDS) {
+      const w = WEAPONS[sid];
+      const btn = document.createElement('button');
+      btn.className = `skin-card ${sid === selectedSecondary ? 'active' : ''}`;
+      btn.innerHTML = `<span class="gun-icon">${WEAPON_ICONS[sid] || ''}</span><strong>${w.name}</strong>`;
+      btn.setAttribute('aria-label', `${w.name} (${w.category})`);
+      btn.title = `${w.name} — ${w.category}`;
+      btn.addEventListener('click', () => {
+        selectedSecondary = sid;
+        renderLoadoutSelectors();
+        engine?.setLobbyPreview(selectedOp, selectedSecondary);
+        if (network?.room) network.selectLoadout({ secondary: selectedSecondary });
+      });
+      pGrid.appendChild(btn);
+    }
   }
   updateStartMeta();
 }
@@ -541,8 +614,26 @@ async function init() {
 
   engine = new GameEngine($('game-canvas'), assets, network, {
     onMatchStateChange: (state) => {
+      $('buy-modal').classList.add('hidden');
+      $('sniper-scope').classList.add('hidden');
       if (state === 'playing') showScreen('hud');
       else if (state === 'menu') showScreen('menu');
+    },
+    onRoundEnd: (info) => {
+      $('sniper-scope').classList.add('hidden');
+      $('respawn-overlay').classList.add('hidden');
+      const teamName = info.winner === 'blue' ? 'ALPHA' : 'BRAVO';
+      $('buy-round-title').textContent = `ROUND ${info.round} — ${teamName} WINS`;
+      $('buy-round-title').className = `buy-round-title ${info.winner}`;
+      $('buy-score-line').textContent = `ALPHA ${info.scores.blue} — ${info.scores.red} BRAVO · FIRST TO ${info.roundLimit}`;
+      $('buy-sec').textContent = Math.max(1, Math.ceil(info.buyTime || 9));
+      $('btn-buy-ready').classList.toggle('hidden', engine.online && !engine.isHost);
+      renderBuyShop();
+      $('buy-modal').classList.remove('hidden');
+    },
+    onRoundStart: () => {
+      $('buy-modal').classList.add('hidden');
+      $('respawn-overlay').classList.add('hidden');
     },
     onHitMarker: (head) => {
       const hm = $('hitmarker');
@@ -578,10 +669,18 @@ async function init() {
     onHudUpdate: (st) => {
       $('score-blue').textContent = st.scores.blue;
       $('score-red').textContent = st.scores.red;
-      $('target-badge').textContent = `FIRST TO ${st.killLimit}`;
-      const m = Math.floor(st.timeLeft / 60);
-      const s = Math.floor(st.timeLeft % 60);
-      $('match-timer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      if (st.gameMode === 'cs') {
+        $('match-timer').textContent = `R${st.round}`;
+        $('target-badge').textContent = `FIRST TO ${st.roundLimit} · ${st.blueAlive}v${st.redAlive}`;
+        if (st.roundPhase === 'buy') {
+          $('buy-sec').textContent = Math.max(0, Math.ceil(st.buyTimer));
+        }
+      } else {
+        $('target-badge').textContent = `FIRST TO ${st.killLimit}`;
+        const m = Math.floor(st.timeLeft / 60);
+        const s = Math.floor(st.timeLeft % 60);
+        $('match-timer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
 
       $('hp-val').textContent = st.hp;
       const bar = $('hp-bar');
@@ -592,6 +691,10 @@ async function init() {
         lastPrimaryIconId = st.self.primaryId;
         $('slot-primary-icon').innerHTML = WEAPON_ICONS[lastPrimaryIconId] || WEAPON_ICONS.m416;
       }
+      if (lastSecondaryIconId !== st.self.secondaryId) {
+        lastSecondaryIconId = st.self.secondaryId;
+        $('slot-secondary-icon').innerHTML = WEAPON_ICONS[lastSecondaryIconId] || WEAPON_ICONS.deagle;
+      }
       $('slot-primary').classList.toggle('active', st.slot === 'primary');
       $('slot-secondary').classList.toggle('active', st.slot === 'secondary');
       $('tb-ads').classList.toggle('active', !!st.ads);
@@ -599,14 +702,25 @@ async function init() {
       $('ammo-mag').textContent = st.mag;
       $('ammo-res').textContent = st.res;
       $('reload-label').classList.toggle('hidden', !st.reloading);
+      $('sniper-scope').classList.toggle('hidden', !st.scoping);
+      $('crosshair').classList.toggle('hidden', !!st.scoping);
       $('crosshair').classList.toggle('ads', st.ads);
 
-      $('respawn-overlay').classList.toggle('hidden', st.alive);
-      if (!st.alive) $('respawn-sec').textContent = Math.max(1, Math.ceil(st.respawnTimer));
+      const showElim = !st.alive && !(st.gameMode === 'cs' && st.roundPhase === 'buy');
+      $('respawn-overlay').classList.toggle('hidden', !showElim);
+      if (showElim) {
+        if (st.gameMode === 'cs') {
+          $('respawn-count').textContent = 'Waiting for next round...';
+        } else {
+          $('respawn-count').innerHTML = `Respawning in <strong id="respawn-sec">${Math.max(1, Math.ceil(st.respawnTimer))}</strong>s`;
+        }
+      }
 
       drawMinimap(st);
     },
     onMatchEnd: (winner, rows) => {
+      $('buy-modal').classList.add('hidden');
+      $('sniper-scope').classList.add('hidden');
       showScreen('end');
       const isWin = winner === engine.self.team;
       const resEl = $('end-result');
@@ -622,11 +736,31 @@ async function init() {
   bindHeroDragRotate();
   engine.setLobbyPreview(selectedOp, selectedWeapon);
 
+  // Mode toggle (TDM vs Free Fire Clash Squad)
+  document.querySelectorAll('#mode-group .seg-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      selectedMode = b.dataset.val === 'cs' ? 'cs' : 'tdm';
+      document.querySelectorAll('#mode-group .seg-btn').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      $('kill-limit-group').classList.toggle('hidden', selectedMode === 'cs');
+      $('round-limit-group').classList.toggle('hidden', selectedMode !== 'cs');
+      updateStartMeta();
+    });
+  });
+
   // Segmented selectors
   document.querySelectorAll('#kill-limit-group .seg-btn').forEach((b) => {
     b.addEventListener('click', () => {
       selectedKillLimit = Number(b.dataset.val);
       document.querySelectorAll('#kill-limit-group .seg-btn').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      updateStartMeta();
+    });
+  });
+  document.querySelectorAll('#round-limit-group .seg-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      selectedRoundLimit = Number(b.dataset.val);
+      document.querySelectorAll('#round-limit-group .seg-btn').forEach((x) => x.classList.remove('active'));
       b.classList.add('active');
       updateStartMeta();
     });
@@ -640,6 +774,9 @@ async function init() {
     });
   });
 
+  // Between-round Gun Shop ready button
+  $('btn-buy-ready').addEventListener('click', () => engine.skipBuyPhase());
+
   // Main menu actions
   $('btn-instant').addEventListener('click', () => {
     $('hud-room-tag').classList.add('hidden');
@@ -647,6 +784,9 @@ async function init() {
       name: $('player-name').value.trim() || 'OPERATOR',
       operator: selectedOp,
       weapon: selectedWeapon,
+      secondary: selectedSecondary,
+      gameMode: selectedMode,
+      roundLimit: selectedRoundLimit,
       killLimit: selectedKillLimit,
       teamSize: selectedTeamSize,
     });
@@ -654,13 +794,16 @@ async function init() {
 
   $('btn-create-room').addEventListener('click', () => {
     if (!network.connected) {
-      showMenuError('Multiplayer server offline. Click PLAY NOW for Instant Bot TDM.');
+      showMenuError('Multiplayer server offline. Click START for Instant Bot Match.');
       return;
     }
     network.createRoom({
       name: $('player-name').value.trim() || 'OPERATOR',
       operator: selectedOp,
       weapon: selectedWeapon,
+      secondary: selectedSecondary,
+      gameMode: selectedMode,
+      roundLimit: selectedRoundLimit,
       killLimit: selectedKillLimit,
       fillBots: false,
     });
@@ -680,6 +823,7 @@ async function init() {
       name: $('player-name').value.trim() || 'OPERATOR',
       operator: selectedOp,
       weapon: selectedWeapon,
+      secondary: selectedSecondary,
     });
   });
 
@@ -737,6 +881,9 @@ async function init() {
         name: $('player-name').value.trim() || 'OPERATOR',
         operator: selectedOp,
         weapon: selectedWeapon,
+        secondary: selectedSecondary,
+        gameMode: selectedMode,
+        roundLimit: selectedRoundLimit,
         killLimit: selectedKillLimit,
         teamSize: selectedTeamSize,
       });

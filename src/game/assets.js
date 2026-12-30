@@ -9,7 +9,7 @@ const ALL_MODELS = [
   // Operators
   'op_vanguard.glb', 'op_breacher.glb', 'op_phantom.glb', 'op_ghost.glb',
   // Weapons
-  'gun_m416.glb', 'gun_akm.glb', 'gun_mp5.glb', 'gun_s12k.glb', 'gun_deagle.glb',
+  'gun_m416.glb', 'gun_akm.glb', 'gun_mp5.glb', 'gun_s12k.glb', 'gun_awm.glb', 'gun_deagle.glb', 'gun_usp.glb',
   // Architecture & Props
   'house_compound_2f.glb', 'house_villa_1f.glb', 'warehouse.glb', 'watchtower.glb',
   'container_blue.glb', 'container_red.glb', 'container_yellow.glb',

@@ -600,6 +600,66 @@ def build_deagle():
     export_glb("gun_deagle.glb", join_all=True)
 
 
+def build_awm():
+    """Iconic olive-drab bolt-action sniper rifle (AWM) with telescopic scope & bipod."""
+    clear_scene()
+    m = get_common_mats()
+    # Olive-drab thumbhole chassis stock (+Y rear)
+    add_bevel_box("chassis", (0.056, 0.48, 0.072), (0, -0.14, 0.036), bevel=0.010, mat=m["mil_olive"])
+    add_bevel_box("stock_rear", (0.052, 0.25, 0.088), (0, 0.22, 0.025), bevel=0.012, mat=m["mil_olive"])
+    add_bevel_box("cheek_riser", (0.044, 0.14, 0.032), (0, 0.19, 0.082), bevel=0.008, mat=m["gun_polymer"])
+    add_bevel_box("buttpad", (0.054, 0.026, 0.125), (0, 0.35, 0.018), bevel=0.006, mat=m["rubber"])
+    add_bevel_box("grip", (0.038, 0.052, 0.13), (0, 0.04, -0.055), rot=(-0.22, 0, 0), bevel=0.008, mat=m["gun_polymer"])
+    # Heavy machined steel receiver + bolt handle
+    add_bevel_box("receiver", (0.052, 0.24, 0.058), (0, -0.06, 0.082), bevel=0.008, mat=m["gun_black"])
+    add_cyl("bolt_stem", 0.008, 0.062, verts=8, loc=(0.048, -0.01, 0.080), rot=(0, math.pi / 2 - 0.35, 0), mat=m["gun_chrome"])
+    add_sphere("bolt_knob", 0.016, loc=(0.076, 0.00, 0.068), mat=m["gun_black"])
+    # Detachable box magazine
+    add_bevel_box("mag", (0.036, 0.085, 0.105), (0, -0.14, -0.036), bevel=0.005, mat=m["gun_steel"])
+    # Long free-floating heavy sniper barrel + muzzle brake (-Y)
+    add_cyl("barrel", 0.016, 0.66, verts=14, loc=(0, -0.50, 0.082), rot=(math.pi / 2, 0, 0), mat=m["gun_steel"])
+    add_bevel_box("brake", (0.042, 0.075, 0.032), (0, -0.84, 0.082), bevel=0.005, mat=m["gun_black"])
+    # Oversized telescopic sniper scope + dual mounts
+    for my in (-0.13, -0.02):
+        add_bevel_box(f"sm_{my}", (0.038, 0.032, 0.042), (0, my, 0.125), bevel=0.004, mat=m["gun_black"])
+    add_cyl("scope_tube", 0.024, 0.22, verts=16, loc=(0, -0.07, 0.162), rot=(math.pi / 2, 0, 0), mat=m["gun_black"])
+    add_cyl("scope_rear", 0.030, 0.085, verts=16, loc=(0, 0.065, 0.162), rot=(math.pi / 2, 0, 0), mat=m["gun_black"])
+    add_cyl("scope_front", 0.036, 0.115, verts=16, loc=(0, -0.22, 0.162), rot=(math.pi / 2, 0, 0), mat=m["gun_black"])
+    add_cyl("scope_lens", 0.030, 0.012, verts=16, loc=(0, -0.28, 0.162), rot=(math.pi / 2, 0, 0), mat=m["optic_glass"])
+    # Turret dials
+    add_cyl("tur_top", 0.015, 0.024, verts=12, loc=(0, -0.075, 0.194), mat=m["gun_steel"])
+    add_cyl("tur_side", 0.014, 0.024, verts=12, loc=(0.028, -0.075, 0.162), rot=(0, math.pi / 2, 0), mat=m["gun_steel"])
+    # Folded tactical front bipod
+    add_bevel_box("bp_mount", (0.042, 0.048, 0.028), (0, -0.34, 0.005), bevel=0.004, mat=m["gun_black"])
+    for sx in (-0.028, 0.028):
+        add_cyl(f"bp_{sx}", 0.009, 0.21, verts=8, loc=(sx, -0.45, -0.008), rot=(math.pi / 2 + 0.08, 0, 0), mat=m["gun_steel"])
+    export_glb("gun_awm.glb", join_all=True)
+
+
+def build_usp():
+    """Sleek suppressed tactical pistol (USP-S) with extended silencer & night sights."""
+    clear_scene()
+    m = get_common_mats()
+    # Matte tactical slide
+    add_bevel_box("slide", (0.040, 0.215, 0.048), (0, -0.075, 0.072), bevel=0.006, mat=m["gun_steel"])
+    add_bevel_box("eject_port", (0.010, 0.056, 0.020), (0.019, -0.055, 0.084), bevel=0.002, mat=m["gun_black"])
+    # Polymer lower frame
+    add_bevel_box("frame", (0.038, 0.198, 0.032), (0, -0.068, 0.038), bevel=0.005, mat=m["gun_polymer"])
+    # Extended tactical suppressor can (-Y)
+    add_cyl("suppressor", 0.021, 0.215, verts=16, loc=(0, -0.285, 0.068), rot=(math.pi / 2, 0, 0), mat=m["gun_black"])
+    add_cyl("supp_cap", 0.0225, 0.016, verts=16, loc=(0, -0.39, 0.068), rot=(math.pi / 2, 0, 0), mat=m["gun_steel"])
+    # Angled tactical grip + extended mag plate
+    add_bevel_box("grip", (0.036, 0.060, 0.135), (0, 0.018, -0.038), rot=(-0.20, 0, 0), bevel=0.008, mat=m["gun_polymer"])
+    add_bevel_box("mag_base", (0.039, 0.064, 0.016), (0, 0.032, -0.104), rot=(-0.20, 0, 0), bevel=0.003, mat=m["gun_black"])
+    # Trigger guard
+    add_bevel_box("tguard", (0.022, 0.058, 0.010), (0, -0.035, 0.002), bevel=0.002, mat=m["gun_polymer"])
+    # Crisp 3-dot green night sights
+    for nx in (-0.010, 0.010):
+        add_sphere(f"rs_{nx}", 0.0045, loc=(nx, 0.024, 0.101), mat=m["gun_greenfiber"])
+    add_sphere("fsight", 0.0048, loc=(0, -0.172, 0.101), mat=m["gun_greenfiber"])
+    export_glb("gun_usp.glb", join_all=True)
+
+
 # ---------------------------------------------------------------------------
 # Map Architecture (Enterable Houses, Warehouse, Watchtower, Cover Props)
 # ---------------------------------------------------------------------------
@@ -1026,7 +1086,9 @@ def main():
     build_akm()
     build_mp5()
     build_s12k()
+    build_awm()
     build_deagle()
+    build_usp()
 
     build_house_compound_2f()
     build_house_villa_1f()

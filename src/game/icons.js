@@ -170,6 +170,45 @@ export const WEAPON_ICONS = {
     <!-- Angled beefy grip -->
     <path d="M16 25h15l-4 22H12z"/>
   </svg>`,
+
+  awm: `<svg viewBox="0 0 132 42" fill="currentColor" draggable="false" aria-hidden="true">
+    <!-- Olive chassis buttstock & cheek riser -->
+    <path d="M3 16h24v9L6 29l-3-2z" opacity="0.88"/>
+    <rect x="9" y="13" width="12" height="3.2" rx="1"/>
+    <!-- Telescopic sniper scope & dual mounts -->
+    <rect x="33" y="5" width="32" height="6.4" rx="1.6"/>
+    <rect x="27" y="4" width="8" height="8.2" rx="1.2"/>
+    <rect x="61" y="3.5" width="10" height="9.2" rx="1.4"/>
+    <rect x="38" y="11" width="3.5" height="3.5"/>
+    <rect x="55" y="11" width="3.5" height="3.5"/>
+    <!-- Heavy receiver & bolt handle -->
+    <rect x="27" y="14.5" width="44" height="8.5" rx="1.2"/>
+    <circle cx="38" cy="18.5" r="2.1" fill="#f5b82e"/>
+    <!-- Grip & box magazine -->
+    <path d="M28 23h6l-3 13h-5z"/>
+    <rect x="42" y="23" width="8" height="10" rx="1" opacity="0.9"/>
+    <!-- Long fluted sniper barrel + muzzle brake -->
+    <rect x="71" y="16" width="47" height="3.6"/>
+    <rect x="118" y="14.5" width="10" height="6.6" rx="1"/>
+    <!-- Folded front bipod -->
+    <path d="M74 22h18v3H74z" opacity="0.72"/>
+  </svg>`,
+
+  usp: `<svg viewBox="0 0 104 46" fill="currentColor" draggable="false" aria-hidden="true">
+    <!-- Sleek matte slide & eject port -->
+    <rect x="14" y="11" width="38" height="8.5" rx="1.2"/>
+    <rect x="27" y="12.5" width="10" height="4" opacity="0.35"/>
+    <!-- 3-dot green night sights -->
+    <circle cx="17" cy="9.5" r="1.5" fill="#4ade80"/>
+    <circle cx="49" cy="9.5" r="1.5" fill="#4ade80"/>
+    <!-- Extended tactical suppressor -->
+    <rect x="52" y="11.5" width="44" height="7" rx="1.5"/>
+    <rect x="93" y="11" width="5" height="8" rx="1" opacity="0.75"/>
+    <!-- Lower frame & trigger guard -->
+    <path d="M14 19.5h36v4.5H30v7.5h-6l-1-7.5H14z" opacity="0.88"/>
+    <!-- Angled grip -->
+    <path d="M13 22.5h12l-3.5 19H10z"/>
+  </svg>`,
 };
 
 /**

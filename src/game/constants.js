@@ -152,6 +152,32 @@ export const WEAPONS = {
     vmScale: 0.95,
     sound: 'shotgun',
   },
+  awm: {
+    id: 'awm',
+    name: 'AWM',
+    category: 'SNIPER',
+    slot: 'primary',
+    model: 'gun_awm.glb',
+    damage: 95,
+    headMult: 2.0, // 1-tap headshot!
+    fireRate: 1.15,
+    magSize: 5,
+    reserve: 30,
+    reloadTime: 2.4,
+    spread: 0.045,
+    adsSpread: 0.0008,
+    recoil: 0.092,
+    pellets: 1,
+    range: 180,
+    auto: false,
+    adsFov: 24,
+    scope: true,
+    muzzleOffset: { x: 0, y: 0.082, z: 0.87 },
+    vmPos: { x: 0.22, y: -0.22, z: -0.46 },
+    vmAdsPos: { x: 0.0, y: -0.162, z: -0.30 },
+    vmScale: 0.92,
+    sound: 'sniper',
+  },
   deagle: {
     id: 'deagle',
     name: 'D-EAGLE',
@@ -177,8 +203,34 @@ export const WEAPONS = {
     vmScale: 1.0,
     sound: 'pistol',
   },
+  usp: {
+    id: 'usp',
+    name: 'USP-S',
+    category: 'PISTOL · SILENCED',
+    slot: 'secondary',
+    model: 'gun_usp.glb',
+    damage: 28,
+    headMult: 2.1,
+    fireRate: 0.16,
+    magSize: 12,
+    reserve: 72,
+    reloadTime: 1.15,
+    spread: 0.011,
+    adsSpread: 0.003,
+    recoil: 0.020,
+    pellets: 1,
+    range: 75,
+    auto: false,
+    adsFov: 60,
+    muzzleOffset: { x: 0, y: 0.068, z: 0.40 },
+    vmPos: { x: 0.20, y: -0.19, z: -0.34 },
+    vmAdsPos: { x: 0.0, y: -0.112, z: -0.26 },
+    vmScale: 1.0,
+    sound: 'silenced',
+  },
 };
 
-export const PRIMARY_WEAPON_IDS = ['m416', 'akm', 'mp5', 's12k'];
+export const PRIMARY_WEAPON_IDS = ['m416', 'akm', 'mp5', 's12k', 'awm'];
+export const SECONDARY_WEAPON_IDS = ['deagle', 'usp'];
 export const BOT_NAMES_BLUE = ['ALPHA-REX', 'ALPHA-HAWK', 'ALPHA-KAI', 'ALPHA-NOVA'];
 export const BOT_NAMES_RED = ['BRAVO-WOLF', 'BRAVO-VIPER', 'BRAVO-ZED', 'BRAVO-JAX'];

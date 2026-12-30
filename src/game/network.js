@@ -15,7 +15,8 @@ const MAX_PER_TEAM = 4;
 const BOT_NAMES_BLUE = ['ALPHA-REX', 'ALPHA-HAWK', 'ALPHA-KAI', 'ALPHA-NOVA'];
 const BOT_NAMES_RED = ['BRAVO-WOLF', 'BRAVO-VIPER', 'BRAVO-ZED', 'BRAVO-JAX'];
 const OPERATORS = ['vanguard', 'breacher', 'phantom', 'ghost'];
-const WEAPONS = ['m416', 'akm', 'mp5', 's12k'];
+const WEAPONS = ['m416', 'akm', 'mp5', 's12k', 'awm'];
+const SECONDARIES = ['deagle', 'usp'];
 const PEER_PREFIX = 'strikezone-tdm-v1-';
 const ICE_CONFIG = {
   iceServers: [
@@ -187,6 +188,7 @@ export class NetworkClient {
   selectLoadout(data) { return this.send({ type: 'select_loadout', ...data }); }
   roomSettings(data) { return this.send({ type: 'room_settings', ...data }); }
   startMatch() { return this.send({ type: 'start_match' }); }
+  skipBuy() { return this.send({ type: 'skip_buy' }); }
   sendState(s) { return this.send({ type: 'state', ...s }); }
   sendBotStates(bots) { return this.send({ type: 'bot_states', bots }); }
   sendShoot(data) { return this.send({ type: 'shoot', ...data }); }
@@ -239,6 +241,11 @@ export class NetworkClient {
         code,
         hostId: id,
         phase: 'lobby',
+        gameMode: opts.gameMode === 'cs' ? 'cs' : 'tdm',
+        roundLimit: [3, 5, 7].includes(opts.roundLimit) ? opts.roundLimit : 3,
+        round: 1,
+        roundPhase: 'playing', // 'playing' | 'buy'
+        buyUntil: 0,
         killLimit: [20, 40, 60].includes(opts.killLimit) ? opts.killLimit : 40,
         timeLimit: 300,
         fillBots: Boolean(opts.fillBots),
@@ -254,7 +261,7 @@ export class NetworkClient {
         isBot: false,
         operator: OPERATORS.includes(opts.operator) ? opts.operator : 'vanguard',
         weapon: WEAPONS.includes(opts.weapon) ? opts.weapon : 'm416',
-        secondary: 'deagle',
+        secondary: SECONDARIES.includes(opts.secondary) ? opts.secondary : 'deagle',
         hp: 100,
         alive: true,
         kills: 0,
@@ -429,6 +436,11 @@ export class NetworkClient {
       code: room.code,
       hostId: room.hostId,
       phase: room.phase,
+      gameMode: room.gameMode || 'tdm',
+      roundLimit: room.roundLimit || 3,
+      round: room.round || 1,
+      roundPhase: room.roundPhase || 'playing',
+      buyUntil: room.buyUntil || 0,
       killLimit: room.killLimit,
       fillBots: room.fillBots,
       scores: { ...room.scores },
@@ -451,14 +463,63 @@ export class NetworkClient {
     return room.bots.find((b) => b.id === id) || null;
   }
 
+  hostCheckCsRoundEnd(room) {
+    if (room.gameMode !== 'cs' || room.phase !== 'playing' || room.roundPhase !== 'playing') return;
+    const all = [...room.players.values(), ...room.bots];
+    const blueTotal = all.filter((f) => f.team === 'blue').length;
+    const redTotal = all.filter((f) => f.team === 'red').length;
+    if (blueTotal === 0 || redTotal === 0) return;
+    const blueAlive = all.filter((f) => f.team === 'blue' && f.alive).length;
+    const redAlive = all.filter((f) => f.team === 'red' && f.alive).length;
+    let roundWinner = null;
+    if (redAlive === 0) roundWinner = 'blue';
+    else if (blueAlive === 0) roundWinner = 'red';
+    if (!roundWinner) return;
+
+    room.scores[roundWinner] = (room.scores[roundWinner] || 0) + 1;
+    if (room.scores[roundWinner] >= room.roundLimit) {
+      room.phase = 'ended';
+      this.hostBroadcast({ type: 'match_end', winner: roundWinner, room: this.serializeP2PRoom(room) });
+      return;
+    }
+    room.roundPhase = 'buy';
+    room.buyUntil = Date.now() + 9000;
+    this.hostBroadcast({
+      type: 'round_end',
+      winner: roundWinner,
+      round: room.round,
+      scores: { ...room.scores },
+      buyTime: 9,
+      roundLimit: room.roundLimit,
+    });
+  }
+
+  hostStartNextCsRound(room) {
+    if (!room || room.phase !== 'playing') return;
+    room.round++;
+    room.roundPhase = 'playing';
+    room.buyUntil = 0;
+    for (const f of [...room.players.values(), ...room.bots]) {
+      f.alive = true;
+      f.hp = 100;
+      f.respawnAt = 0;
+    }
+    this.hostBroadcast({
+      type: 'round_start',
+      round: room.round,
+      scores: { ...room.scores },
+      room: this.serializeP2PRoom(room),
+    });
+  }
+
   hostApplyDamage(room, attackerId, targetId, dmg, head, weapon) {
-    if (room.phase !== 'playing') return;
+    if (room.phase !== 'playing' || (room.gameMode === 'cs' && room.roundPhase !== 'playing')) return;
     const target = this.hostGetFighter(room, targetId);
     const attacker = this.hostGetFighter(room, attackerId);
     if (!target || !target.alive) return;
     if (attacker && attacker.team === target.team) return;
 
-    const clamped = Math.max(1, Math.min(130, Number(dmg) || 0));
+    const clamped = Math.max(1, Math.min(200, Number(dmg) || 0));
     target.hp = Math.max(0, target.hp - clamped);
 
     if (!target.isBot) {
@@ -471,11 +532,13 @@ export class NetworkClient {
     if (target.hp <= 0) {
       target.alive = false;
       target.deaths++;
-      target.respawnAt = Date.now() + 3000;
+      target.respawnAt = room.gameMode === 'cs' ? 0 : Date.now() + 3000;
       if (attacker) {
         attacker.kills++;
-        room.scores[attacker.team] = (room.scores[attacker.team] || 0) + 1;
-      } else {
+        if (room.gameMode !== 'cs') {
+          room.scores[attacker.team] = (room.scores[attacker.team] || 0) + 1;
+        }
+      } else if (room.gameMode !== 'cs') {
         const opp = target.team === 'blue' ? 'red' : 'blue';
         room.scores[opp] = (room.scores[opp] || 0) + 1;
       }
@@ -492,7 +555,9 @@ export class NetworkClient {
         scores: { ...room.scores },
       });
 
-      if (room.scores.blue >= room.killLimit) {
+      if (room.gameMode === 'cs') {
+        this.hostCheckCsRoundEnd(room);
+      } else if (room.scores.blue >= room.killLimit) {
         room.phase = 'ended';
         this.hostBroadcast({ type: 'match_end', winner: 'blue', room: this.serializeP2PRoom(room) });
       } else if (room.scores.red >= room.killLimit) {
@@ -521,7 +586,7 @@ export class NetworkClient {
           isBot: false,
           operator: OPERATORS.includes(msg.operator) ? msg.operator : 'vanguard',
           weapon: WEAPONS.includes(msg.weapon) ? msg.weapon : 'm416',
-          secondary: 'deagle',
+          secondary: SECONDARIES.includes(msg.secondary) ? msg.secondary : 'deagle',
           hp: 100, alive: true, kills: 0, deaths: 0, ready: true, respawnAt: 0,
         });
         this.ensureP2PBots(room);
@@ -546,6 +611,7 @@ export class NetworkClient {
         if (!p) return;
         if (OPERATORS.includes(msg.operator)) p.operator = msg.operator;
         if (WEAPONS.includes(msg.weapon)) p.weapon = msg.weapon;
+        if (SECONDARIES.includes(msg.secondary)) p.secondary = msg.secondary;
         this.hostBroadcast({ type: 'room_update', room: this.serializeP2PRoom(room) });
         break;
       }
@@ -553,6 +619,8 @@ export class NetworkClient {
         if (senderId !== room.hostId) return;
         if (typeof msg.fillBots === 'boolean') room.fillBots = msg.fillBots;
         if ([20, 40, 60].includes(msg.killLimit)) room.killLimit = msg.killLimit;
+        if (msg.gameMode === 'cs' || msg.gameMode === 'tdm') room.gameMode = msg.gameMode;
+        if ([3, 5, 7].includes(msg.roundLimit)) room.roundLimit = msg.roundLimit;
         this.ensureP2PBots(room);
         this.hostBroadcast({ type: 'room_update', room: this.serializeP2PRoom(room) });
         break;
@@ -560,13 +628,22 @@ export class NetworkClient {
       case 'start_match': {
         if (senderId !== room.hostId) return;
         room.phase = 'playing';
+        room.round = 1;
+        room.roundPhase = 'playing';
+        room.buyUntil = 0;
         room.scores = { blue: 0, red: 0 };
-        room.endTime = Date.now() + room.timeLimit * 1000;
+        room.endTime = Date.now() + (room.gameMode === 'cs' ? 1200 : room.timeLimit) * 1000;
         this.ensureP2PBots(room);
         for (const p of room.players.values()) {
           p.hp = 100; p.alive = true; p.kills = 0; p.deaths = 0; p.respawnAt = 0;
         }
         this.hostBroadcast({ type: 'match_start', room: this.serializeP2PRoom(room) });
+        break;
+      }
+      case 'skip_buy': {
+        if (senderId === room.hostId && room.gameMode === 'cs' && room.roundPhase === 'buy') {
+          this.hostStartNextCsRound(room);
+        }
         break;
       }
       case 'state': {
@@ -618,6 +695,12 @@ export class NetworkClient {
       const room = this.p2pRoom;
       if (!room || room.phase !== 'playing') return;
       const now = Date.now();
+      if (room.gameMode === 'cs') {
+        if (room.roundPhase === 'buy' && room.buyUntil && now >= room.buyUntil) {
+          this.hostStartNextCsRound(room);
+        }
+        return;
+      }
       if (now >= room.endTime) {
         const w = room.scores.blue > room.scores.red ? 'blue' : room.scores.red > room.scores.blue ? 'red' : 'draw';
         room.phase = 'ended';

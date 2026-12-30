@@ -99,6 +99,11 @@ export class GameEngine {
 
     // Mode & match state
     this.mode = 'menu'; // 'menu' | 'playing' | 'ended'
+    this.gameMode = 'tdm'; // 'tdm' | 'cs'
+    this.roundLimit = 3; // 3 | 5 | 7
+    this.round = 1;
+    this.roundPhase = 'playing'; // 'playing' | 'buy'
+    this.buyTimer = 0;
     this.online = false;
     this.isHost = true;
     this.roomCode = null;
@@ -399,14 +404,19 @@ export class GameEngine {
   // Match Setup (Offline Instant Play OR Online Multiplayer Room)
   // -------------------------------------------------------------------------
 
-  startOfflineMatch({ name, operator, weapon, killLimit = 40, teamSize = 4 }) {
+  startOfflineMatch({ name, operator, weapon, secondary = 'deagle', gameMode = 'tdm', roundLimit = 3, killLimit = 40, teamSize = 4 }) {
     this.sound.unlock();
     this.online = false;
     this.isHost = true;
     this.roomCode = null;
+    this.gameMode = gameMode === 'cs' ? 'cs' : 'tdm';
+    this.roundLimit = [3, 5, 7].includes(roundLimit) ? roundLimit : 3;
+    this.round = 1;
+    this.roundPhase = 'playing';
+    this.buyTimer = 0;
     this.killLimit = killLimit;
     this.scores = { blue: 0, red: 0 };
-    this.timeLeft = 300;
+    this.timeLeft = this.gameMode === 'cs' ? 1200 : 300;
     this.clearActors();
 
     this.self.id = 'local_player';
@@ -414,7 +424,7 @@ export class GameEngine {
     this.self.team = 'blue';
     this.self.operator = operator || 'vanguard';
     this.self.primaryId = weapon || 'm416';
-    this.self.secondaryId = 'deagle';
+    this.self.secondaryId = secondary || 'deagle';
     this.self.kills = 0;
     this.self.deaths = 0;
     this.resetPlayerAmmo();
@@ -422,6 +432,7 @@ export class GameEngine {
     this.spawnSelf(0);
 
     // Spawn Blue bots (teamSize - 1) and Red bots (teamSize)
+    const botGuns = ['m416', 'akm', 'mp5', 's12k', 'awm'];
     for (let i = 0; i < teamSize - 1; i++) {
       this.createActor({
         id: `bot_b_${i}`,
@@ -429,7 +440,7 @@ export class GameEngine {
         team: 'blue',
         isBot: true,
         operator: OPERATORS[(i + 1) % OPERATORS.length].id,
-        weapon: ['m416', 'akm', 'mp5', 's12k'][i % 4],
+        weapon: botGuns[i % botGuns.length],
       }, i + 1);
     }
     for (let i = 0; i < teamSize; i++) {
@@ -439,7 +450,7 @@ export class GameEngine {
         team: 'red',
         isBot: true,
         operator: OPERATORS[i % OPERATORS.length].id,
-        weapon: ['akm', 'm416', 's12k', 'mp5'][i % 4],
+        weapon: botGuns[(i + 1) % botGuns.length],
       }, i);
     }
 
@@ -452,6 +463,11 @@ export class GameEngine {
     this.online = true;
     this.roomCode = room.code;
     this.isHost = room.hostId === selfId;
+    this.gameMode = room.gameMode === 'cs' ? 'cs' : 'tdm';
+    this.roundLimit = room.roundLimit || 3;
+    this.round = room.round || 1;
+    this.roundPhase = room.roundPhase || 'playing';
+    this.buyTimer = 0;
     this.killLimit = room.killLimit || 40;
     this.scores = { ...(room.scores || { blue: 0, red: 0 }) };
     this.timeLeft = room.timeLeft || 300;
@@ -463,7 +479,7 @@ export class GameEngine {
     this.self.team = me?.team || 'blue';
     this.self.operator = me?.operator || 'vanguard';
     this.self.primaryId = me?.weapon || 'm416';
-    this.self.secondaryId = 'deagle';
+    this.self.secondaryId = me?.secondary || 'deagle';
     this.self.kills = 0;
     this.self.deaths = 0;
     this.resetPlayerAmmo();
@@ -480,6 +496,52 @@ export class GameEngine {
 
     this.mode = 'playing';
     this.ui.onMatchStateChange?.('playing');
+  }
+
+  setLoadoutMidMatch(primaryId, secondaryId) {
+    if (primaryId && WEAPONS[primaryId]) this.self.primaryId = primaryId;
+    if (secondaryId && WEAPONS[secondaryId]) this.self.secondaryId = secondaryId;
+    this.resetPlayerAmmo();
+    this.equipViewmodel();
+    if (this.online) {
+      this.network.selectLoadout({ weapon: this.self.primaryId, secondary: this.self.secondaryId });
+    }
+  }
+
+  skipBuyPhase() {
+    if (this.gameMode !== 'cs' || this.roundPhase !== 'buy') return;
+    if (this.online) {
+      if (this.isHost) this.network.skipBuy();
+    } else {
+      this.startNextCsRound();
+    }
+  }
+
+  startNextCsRound(nextRoundNum = null) {
+    this.round = nextRoundNum || this.round + 1;
+    this.roundPhase = 'playing';
+    this.buyTimer = 0;
+    this.firing = false;
+    this.self.ads = false;
+    this.resetPlayerAmmo();
+    this.equipViewmodel();
+    this.spawnSelf(Math.floor(Math.random() * 4));
+
+    let bi = 0;
+    let ri = 0;
+    for (const a of this.actors.values()) {
+      const idx = a.team === 'blue' ? bi++ : ri++;
+      const sp = (a.team === 'blue' ? BLUE_SPAWNS : RED_SPAWNS)[idx % 4];
+      a.alive = true;
+      a.hp = 100;
+      a.x = sp.x; a.y = 0; a.z = sp.z;
+      a.targetX = sp.x; a.targetY = 0; a.targetZ = sp.z;
+      a.yaw = sp.yaw; a.targetYaw = sp.yaw;
+      a.root.position.set(sp.x, 0, sp.z);
+      a.root.visible = true;
+      a.tag?.userData?.updateHp?.(100);
+    }
+    this.ui.onRoundStart?.(this.round, this.scores);
   }
 
   returnToMenu() {
@@ -823,7 +885,7 @@ export class GameEngine {
   }
 
   applyOfflineDamage(attackerId, targetId, dmg, head, weaponId) {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || (this.gameMode === 'cs' && this.roundPhase !== 'playing')) return;
     if (targetId === this.self.id) {
       if (!this.self.alive) return;
       this.self.hp = Math.max(0, this.self.hp - dmg);
@@ -832,12 +894,13 @@ export class GameEngine {
       if (this.self.hp <= 0) {
         this.self.alive = false;
         this.self.deaths++;
-        this.self.respawnTimer = 3.0;
+        this.self.respawnTimer = this.gameMode === 'cs' ? 0 : 3.0;
         this.self.ads = false;
+        this.firing = false;
         const killer = this.actors.get(attackerId);
         if (killer) killer.kills++;
         const kTeam = killer ? killer.team : 'red';
-        this.scores[kTeam]++;
+        if (this.gameMode !== 'cs') this.scores[kTeam]++;
         this.ui.onKillFeed?.({
           killerName: killer?.name || 'ENEMY',
           killerTeam: kTeam,
@@ -859,13 +922,13 @@ export class GameEngine {
     if (target.hp <= 0) {
       target.alive = false;
       target.deaths++;
-      target.respawnTimer = 3.0;
+      target.respawnTimer = this.gameMode === 'cs' ? 0 : 3.0;
       target.root.visible = false;
       const isSelf = attackerId === this.self.id;
       const killer = isSelf ? this.self : this.actors.get(attackerId);
       if (killer) killer.kills++;
       const kTeam = killer ? killer.team : 'blue';
-      this.scores[kTeam]++;
+      if (this.gameMode !== 'cs') this.scores[kTeam]++;
       if (isSelf) this.sound.playKill();
       this.ui.onKillFeed?.({
         killerName: killer?.name || 'TEAM',
@@ -880,6 +943,36 @@ export class GameEngine {
   }
 
   checkOfflineEnd() {
+    if (this.gameMode === 'cs') {
+      if (this.roundPhase !== 'playing') return;
+      const blueAlive = (this.self.team === 'blue' && this.self.alive ? 1 : 0) +
+        [...this.actors.values()].filter((a) => a.team === 'blue' && a.alive).length;
+      const redAlive = (this.self.team === 'red' && this.self.alive ? 1 : 0) +
+        [...this.actors.values()].filter((a) => a.team === 'red' && a.alive).length;
+      let winner = null;
+      if (redAlive === 0) winner = 'blue';
+      else if (blueAlive === 0) winner = 'red';
+      if (!winner) return;
+
+      this.scores[winner]++;
+      if (this.scores[winner] >= this.roundLimit) {
+        this.finishMatch(winner);
+        return;
+      }
+      this.roundPhase = 'buy';
+      this.buyTimer = 9.0;
+      this.firing = false;
+      this.self.ads = false;
+      this.ui.onRoundEnd?.({
+        winner,
+        round: this.round,
+        scores: { ...this.scores },
+        buyTime: 9,
+        roundLimit: this.roundLimit,
+      });
+      return;
+    }
+
     if (this.scores.blue >= this.killLimit) {
       this.finishMatch('blue');
     } else if (this.scores.red >= this.killLimit) {
@@ -903,6 +996,8 @@ export class GameEngine {
         if (this.online && msg.room) {
           this.isHost = msg.room.hostId === this.self.id;
           this.scores = { ...(msg.room.scores || this.scores) };
+          if (msg.room.gameMode) this.gameMode = msg.room.gameMode;
+          if (msg.room.roundLimit) this.roundLimit = msg.room.roundLimit;
         }
         break;
       case 'p_state': {
@@ -958,8 +1053,9 @@ export class GameEngine {
         if (msg.victimId === this.self.id) {
           this.self.alive = false;
           this.self.deaths++;
-          this.self.respawnTimer = 3.0;
+          this.self.respawnTimer = this.gameMode === 'cs' ? 0 : 3.0;
           this.self.ads = false;
+          this.firing = false;
         } else {
           const v = this.actors.get(msg.victimId);
           if (v) { v.alive = false; v.deaths++; v.root.visible = false; }
@@ -969,7 +1065,22 @@ export class GameEngine {
         this.ui.onKillFeed?.(msg);
         break;
       }
+      case 'round_end': {
+        this.scores = { ...msg.scores };
+        this.roundPhase = 'buy';
+        this.buyTimer = msg.buyTime || 9;
+        this.firing = false;
+        this.self.ads = false;
+        this.ui.onRoundEnd?.(msg);
+        break;
+      }
+      case 'round_start': {
+        this.scores = { ...msg.scores };
+        this.startNextCsRound(msg.round);
+        break;
+      }
       case 'respawn': {
+        if (this.gameMode === 'cs') break;
         if (msg.id === this.self.id) {
           this.spawnSelf(Math.floor(Math.random() * 4));
         } else {
@@ -1023,8 +1134,9 @@ export class GameEngine {
   // -------------------------------------------------------------------------
 
   updateBot(a, dt) {
+    if (this.gameMode === 'cs' && this.roundPhase !== 'playing') return;
     if (!a.alive) {
-      if (!this.online) {
+      if (!this.online && this.gameMode !== 'cs') {
         a.respawnTimer -= dt;
         if (a.respawnTimer <= 0) {
           const sp = (a.team === 'blue' ? BLUE_SPAWNS : RED_SPAWNS)[Math.floor(Math.random() * 4)];
@@ -1279,10 +1391,20 @@ export class GameEngine {
     }
 
     this.lobbyStage.visible = false;
-    this.vmMount.visible = this.self.alive;
+    const activeW = this.getActiveWeapon();
+    const isScoping = !!(this.self.alive && this.self.ads && activeW.scope && this.roundPhase === 'playing');
+    this.vmMount.visible = this.self.alive && !isScoping && this.roundPhase === 'playing';
 
-    // Match timer (offline)
-    if (!this.online) {
+    // Clash Squad buy phase countdown
+    if (this.gameMode === 'cs' && this.roundPhase === 'buy') {
+      this.buyTimer = Math.max(0, this.buyTimer - dt);
+      if (!this.online && this.buyTimer <= 0) {
+        this.startNextCsRound();
+      }
+    }
+
+    // Match timer (offline TDM only)
+    if (!this.online && this.gameMode !== 'cs') {
       this.timeLeft = Math.max(0, this.timeLeft - dt);
       if (this.timeLeft <= 0) {
         const w = this.scores.blue > this.scores.red ? 'blue' : this.scores.red > this.scores.blue ? 'red' : 'draw';
@@ -1291,8 +1413,13 @@ export class GameEngine {
       }
     }
 
-    // Update self
+    // Update self (or spectator camera in CS when dead/buying)
     this.updateSelf(dt);
+    if (this.gameMode === 'cs' && (!this.self.alive || this.roundPhase === 'buy')) {
+      this.flyAngle += dt * 0.22;
+      this.camera.position.set(Math.cos(this.flyAngle) * 26, 15, Math.sin(this.flyAngle) * 26);
+      this.camera.lookAt(0, 1.5, 0);
+    }
 
     // Update bots & actors
     const botSnapshot = [];
@@ -1404,12 +1531,23 @@ export class GameEngine {
       this.hudAccum = 0;
       const w = this.getActiveWeapon();
       const st = this.self.ammo[w.id] || { mag: 0, res: 0 };
+      const blueAlive = (this.self.team === 'blue' && this.self.alive ? 1 : 0) +
+        [...this.actors.values()].filter((a) => a.team === 'blue' && a.alive).length;
+      const redAlive = (this.self.team === 'red' && this.self.alive ? 1 : 0) +
+        [...this.actors.values()].filter((a) => a.team === 'red' && a.alive).length;
       this.ui.onHudUpdate?.({
         hp: Math.ceil(this.self.hp),
         alive: this.self.alive,
         respawnTimer: this.self.respawnTimer,
         scores: this.scores,
         killLimit: this.killLimit,
+        gameMode: this.gameMode,
+        roundLimit: this.roundLimit,
+        round: this.round,
+        roundPhase: this.roundPhase,
+        buyTimer: this.buyTimer,
+        blueAlive,
+        redAlive,
         timeLeft: this.timeLeft,
         weapon: w,
         slot: this.self.activeSlot,
@@ -1418,6 +1556,7 @@ export class GameEngine {
         reloading: this.self.reloading,
         reloadPct: this.self.reloading ? 1 - this.self.reloadTimer / w.reloadTime : 0,
         ads: this.self.ads,
+        scoping: isScoping,
         crouch: this.self.crouch,
         self: this.self,
         actors: [...this.actors.values()],
@@ -1429,7 +1568,9 @@ export class GameEngine {
   }
 
   updateSelf(dt) {
+    if (this.gameMode === 'cs' && this.roundPhase !== 'playing') return;
     if (!this.self.alive) {
+      if (this.gameMode === 'cs') return;
       if (!this.online) {
         this.self.respawnTimer -= dt;
         if (this.self.respawnTimer <= 0) this.spawnSelf(Math.floor(Math.random() * 4));
