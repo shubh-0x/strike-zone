@@ -316,6 +316,33 @@
         <div id="respawn-count" class="respawn-count">Respawning in <strong id="respawn-sec">3</strong>s</div>
       </div>
 
+      <!-- Free Fire-style Teammate Spectator HUD (Clash Mode) -->
+      <div id="spectate-hud" class="spectate-hud hidden">
+        <div class="spec-top-tag">
+          <span class="spec-dot"></span>
+          <span>ELIMINATED · SPECTATING</span>
+        </div>
+        <div class="spec-bar">
+          <button id="spec-prev" class="spec-nav-btn" aria-label="Previous teammate" title="Previous (Q)">‹</button>
+          <div class="spec-card">
+            <div class="spec-head">
+              <strong id="spec-name">TEAMMATE</strong>
+              <span id="spec-count" class="spec-count">1/3</span>
+            </div>
+            <div class="spec-hp-row">
+              <div class="spec-hp-track"><div id="spec-hp-bar" class="spec-hp-bar"></div></div>
+              <span id="spec-hp-val" class="spec-hp-val">100</span>
+            </div>
+            <div class="spec-meta-row">
+              <span id="spec-gun-icon" class="spec-gun-icon"></span>
+              <span id="spec-kills" class="spec-kills">0 KILLS</span>
+            </div>
+          </div>
+          <button id="spec-view-btn" class="spec-view-btn" aria-label="Switch camera view" title="Camera View (V)">3RD</button>
+          <button id="spec-next" class="spec-nav-btn" aria-label="Next teammate" title="Next (E)">›</button>
+        </div>
+      </div>
+
       <!-- Free Fire Clash Squad Between-Round Gun Shop -->
       <div id="buy-modal" class="buy-modal hidden">
         <div class="panel buy-panel">

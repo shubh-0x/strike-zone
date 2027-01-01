@@ -197,6 +197,11 @@ export class GameEngine {
     this.lobbyOpId = 'vanguard';
     this.lobbyWeaponId = 'm416';
     this.autoFire = false;
+    this.spectateId = null;
+    this.spectateMode = 'tps'; // 'tps' | 'fps'
+    this.spectateCamPos = new THREE.Vector3();
+    this.spectateLookPos = new THREE.Vector3();
+    this.spectateSnapped = false;
 
     this.buildLighting();
     this.buildWorld();
@@ -321,6 +326,12 @@ export class GameEngine {
     window.addEventListener('keydown', (e) => {
       if (this.mode !== 'playing') return;
       this.keys[e.code] = true;
+      if (this.gameMode === 'cs' && !this.self.alive && this.roundPhase === 'playing') {
+        if (e.code === 'KeyQ' || e.code === 'ArrowLeft') this.cycleSpectate(-1);
+        if (e.code === 'KeyE' || e.code === 'ArrowRight') this.cycleSpectate(1);
+        if (e.code === 'KeyV') this.toggleSpectateMode();
+        return;
+      }
       if (e.code === 'KeyR') this.reload();
       if (e.code === 'Digit1') this.switchSlot('primary');
       if (e.code === 'Digit2') this.switchSlot('secondary');
@@ -339,6 +350,7 @@ export class GameEngine {
 
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.mode !== 'playing' || e.target !== this.canvas) return;
+      if (this.gameMode === 'cs' && (!this.self.alive || this.roundPhase === 'buy')) return;
       this.sound.unlock();
       if (!this.pointerLocked && window.matchMedia('(pointer: fine)').matches) {
         this.canvas.requestPointerLock?.();
@@ -438,6 +450,106 @@ export class GameEngine {
   // Match Setup (Offline Instant Play OR Online Multiplayer Room)
   // -------------------------------------------------------------------------
 
+  getSpectateCandidates() {
+    return [...this.actors.values()].filter((a) => a.team === this.self.team && a.alive);
+  }
+
+  getSpectateTarget() {
+    const list = this.getSpectateCandidates();
+    if (!list.length) {
+      this.spectateId = null;
+      this.spectateSnapped = false;
+      return { target: null, index: -1, count: 0 };
+    }
+    let idx = list.findIndex((a) => a.id === this.spectateId);
+    if (idx === -1) {
+      idx = 0;
+      this.spectateId = list[0].id;
+      this.spectateSnapped = false;
+    }
+    return { target: list[idx], index: idx, count: list.length };
+  }
+
+  cycleSpectate(dir = 1) {
+    const list = this.getSpectateCandidates();
+    if (list.length <= 1) return;
+    let idx = list.findIndex((a) => a.id === this.spectateId);
+    if (idx === -1) idx = 0;
+    else idx = (idx + dir + list.length) % list.length;
+    this.spectateId = list[idx].id;
+    this.spectateSnapped = false;
+  }
+
+  toggleSpectateMode() {
+    this.spectateMode = this.spectateMode === 'tps' ? 'fps' : 'tps';
+    this.spectateSnapped = false;
+  }
+
+  updateSpectateCamera(dt) {
+    // Always restore actor visibility first so previous FPS target reappears
+    for (const a of this.actors.values()) {
+      if (a.alive) a.root.visible = true;
+    }
+    const { target } = this.getSpectateTarget();
+    if (!target) {
+      this.flyAngle += dt * 0.22;
+      this.camera.position.set(Math.cos(this.flyAngle) * 26, 15, Math.sin(this.flyAngle) * 26);
+      this.camera.lookAt(0, 1.5, 0);
+      return null;
+    }
+
+    const eyeY = target.y + (target.crouch ? EYE_CROUCH : EYE_STAND);
+    const pitch = Math.max(-0.85, Math.min(0.85, target.pitch || 0));
+    const yaw = target.yaw || 0;
+
+    if (this.spectateMode === 'fps') {
+      target.root.visible = false;
+      this.camera.position.set(target.x, eyeY, target.z);
+      this.camera.rotation.set(pitch, yaw, 0, 'YXZ');
+      if (Math.abs(this.camera.fov - 72) > 0.2) {
+        this.camera.fov += (72 - this.camera.fov) * Math.min(1, dt * 10);
+        this.camera.updateProjectionMatrix();
+      }
+      return target;
+    }
+
+    // Free Fire-style over-the-shoulder 3rd-person follow camera (wall-collision safe)
+    const camPitch = Math.max(-0.55, Math.min(0.55, pitch * 0.65));
+    const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(camPitch, yaw, 0, 'YXZ'));
+    const right = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, yaw, 0, 'YXZ'));
+    const pivot = new THREE.Vector3(target.x, eyeY + 0.14, target.z);
+
+    const desiredOffset = new THREE.Vector3()
+      .addScaledVector(fwd, -3.5)
+      .addScaledVector(right, 0.58)
+      .add(new THREE.Vector3(0, 0.52, 0));
+    const desiredLen = desiredOffset.length();
+    const dir = desiredOffset.clone().divideScalar(desiredLen);
+    const hitDist = this.raycastWorld(pivot.x, pivot.y, pivot.z, dir.x, dir.y, dir.z, desiredLen);
+    const safeDist = Math.max(0.65, Math.min(desiredLen, hitDist - 0.34));
+    const desiredPos = pivot.clone().addScaledVector(dir, safeDist);
+    if (desiredPos.y < 0.45) desiredPos.y = 0.45;
+    const desiredLook = pivot.clone().addScaledVector(fwd, 14);
+
+    if (!this.spectateSnapped) {
+      this.spectateCamPos.copy(desiredPos);
+      this.spectateLookPos.copy(desiredLook);
+      this.spectateSnapped = true;
+    } else {
+      const k = Math.min(1, dt * 11);
+      this.spectateCamPos.lerp(desiredPos, k);
+      this.spectateLookPos.lerp(desiredLook, k);
+    }
+
+    this.camera.position.copy(this.spectateCamPos);
+    this.camera.lookAt(this.spectateLookPos);
+    if (Math.abs(this.camera.fov - 68) > 0.2) {
+      this.camera.fov += (68 - this.camera.fov) * Math.min(1, dt * 10);
+      this.camera.updateProjectionMatrix();
+    }
+    return target;
+  }
+
   startOfflineMatch({ name, operator, weapon, secondary = 'deagle', gameMode = 'tdm', roundLimit = 3, killLimit = 40, teamSize = 4 }) {
     this.sound.unlock();
     this.online = false;
@@ -448,6 +560,8 @@ export class GameEngine {
     this.round = 1;
     this.roundPhase = 'playing';
     this.buyTimer = 0;
+    this.spectateId = null;
+    this.spectateSnapped = false;
     this.killLimit = killLimit;
     this.scores = { blue: 0, red: 0 };
     this.timeLeft = this.gameMode === 'cs' ? 1200 : 300;
@@ -502,6 +616,8 @@ export class GameEngine {
     this.round = room.round || 1;
     this.roundPhase = room.roundPhase || 'playing';
     this.buyTimer = 0;
+    this.spectateId = null;
+    this.spectateSnapped = false;
     this.killLimit = room.killLimit || 40;
     this.scores = { ...(room.scores || { blue: 0, red: 0 }) };
     this.timeLeft = room.timeLeft || 300;
@@ -555,6 +671,8 @@ export class GameEngine {
     this.round = nextRoundNum || this.round + 1;
     this.roundPhase = 'playing';
     this.buyTimer = 0;
+    this.spectateId = null;
+    this.spectateSnapped = false;
     this.firing = false;
     this.self.ads = false;
     this.resetPlayerAmmo();
@@ -582,6 +700,8 @@ export class GameEngine {
     this.mode = 'menu';
     this.firing = false;
     this.self.ads = false;
+    this.spectateId = null;
+    this.spectateSnapped = false;
     if (document.pointerLockElement === this.canvas) {
       document.exitPointerLock?.();
     }
@@ -931,6 +1051,9 @@ export class GameEngine {
         this.self.respawnTimer = this.gameMode === 'cs' ? 0 : 3.0;
         this.self.ads = false;
         this.firing = false;
+        if (this.gameMode === 'cs' && document.pointerLockElement === this.canvas) {
+          document.exitPointerLock?.();
+        }
         const killer = this.actors.get(attackerId);
         if (killer) killer.kills++;
         const kTeam = killer ? killer.team : 'red';
@@ -1044,6 +1167,11 @@ export class GameEngine {
           a.pitch = msg.pitch;
           a.crouch = !!msg.crouch;
           a.moving = !!msg.moving;
+          if (msg.w && WEAPONS[msg.w]) a.weapon = msg.w;
+          if (typeof msg.hp === 'number') {
+            a.hp = Math.max(0, Math.min(100, msg.hp));
+            a.tag?.userData?.updateHp?.(a.hp);
+          }
         }
         break;
       }
@@ -1059,6 +1187,11 @@ export class GameEngine {
             a.pitch = bs.pitch;
             a.crouch = !!bs.crouch;
             a.moving = !!bs.moving;
+            if (bs.w && WEAPONS[bs.w]) a.weapon = bs.w;
+            if (typeof bs.hp === 'number') {
+              a.hp = Math.max(0, Math.min(100, bs.hp));
+              a.tag?.userData?.updateHp?.(a.hp);
+            }
           }
         }
         break;
@@ -1090,6 +1223,9 @@ export class GameEngine {
           this.self.respawnTimer = this.gameMode === 'cs' ? 0 : 3.0;
           this.self.ads = false;
           this.firing = false;
+          if (this.gameMode === 'cs' && document.pointerLockElement === this.canvas) {
+            document.exitPointerLock?.();
+          }
         } else {
           const v = this.actors.get(msg.victimId);
           if (v) { v.alive = false; v.deaths++; v.root.visible = false; }
@@ -1447,12 +1583,24 @@ export class GameEngine {
       }
     }
 
-    // Update self (or spectator camera in CS when dead/buying)
+    // Update self (or Free Fire-style teammate spectate camera in CS when eliminated)
     this.updateSelf(dt);
-    if (this.gameMode === 'cs' && (!this.self.alive || this.roundPhase === 'buy')) {
+    let spectateTarget = null;
+    if (this.gameMode === 'cs' && !this.self.alive && this.roundPhase === 'playing') {
+      spectateTarget = this.updateSpectateCamera(dt);
+    } else if (this.gameMode === 'cs' && this.roundPhase === 'buy') {
+      for (const a of this.actors.values()) {
+        if (a.alive) a.root.visible = true;
+      }
       this.flyAngle += dt * 0.22;
       this.camera.position.set(Math.cos(this.flyAngle) * 26, 15, Math.sin(this.flyAngle) * 26);
       this.camera.lookAt(0, 1.5, 0);
+    } else if (this.spectateId) {
+      for (const a of this.actors.values()) {
+        if (a.alive) a.root.visible = true;
+      }
+      this.spectateId = null;
+      this.spectateSnapped = false;
     }
 
     // Update bots & actors
@@ -1464,6 +1612,7 @@ export class GameEngine {
           botSnapshot.push({
             id: a.id, x: a.x, y: a.y, z: a.z,
             yaw: a.yaw, pitch: a.pitch, crouch: a.crouch, moving: a.moving,
+            hp: Math.ceil(a.hp), w: a.weapon || 'm416',
           });
         }
       }
@@ -1547,6 +1696,7 @@ export class GameEngine {
           pitch: Number(this.self.pitch.toFixed(3)),
           crouch: this.self.crouch,
           w: this.getActiveWeapon().id,
+          hp: Math.ceil(this.self.hp),
           m: moving,
         });
       }
@@ -1569,6 +1719,23 @@ export class GameEngine {
         [...this.actors.values()].filter((a) => a.team === 'blue' && a.alive).length;
       const redAlive = (this.self.team === 'red' && this.self.alive ? 1 : 0) +
         [...this.actors.values()].filter((a) => a.team === 'red' && a.alive).length;
+      let spectating = null;
+      if (spectateTarget) {
+        const list = this.getSpectateCandidates();
+        const sIdx = Math.max(0, list.findIndex((a) => a.id === spectateTarget.id));
+        spectating = {
+          id: spectateTarget.id,
+          name: spectateTarget.name,
+          team: spectateTarget.team,
+          hp: Math.max(0, Math.ceil(spectateTarget.hp ?? 100)),
+          kills: spectateTarget.kills || 0,
+          deaths: spectateTarget.deaths || 0,
+          weaponId: spectateTarget.weapon || 'm416',
+          mode: this.spectateMode,
+          index: sIdx + 1,
+          count: list.length,
+        };
+      }
       this.ui.onHudUpdate?.({
         hp: Math.ceil(this.self.hp),
         alive: this.self.alive,
@@ -1593,6 +1760,7 @@ export class GameEngine {
         scoping: isScoping,
         lockedEnemy: !!this.lockedEnemy,
         crouch: this.self.crouch,
+        spectating,
         self: this.self,
         actors: [...this.actors.values()],
         roomCode: this.roomCode,

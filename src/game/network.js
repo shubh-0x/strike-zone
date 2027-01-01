@@ -650,11 +650,13 @@ export class NetworkClient {
         if (room.phase !== 'playing') return;
         const p = room.players.get(senderId);
         if (!p) return;
+        if (typeof msg.hp === 'number') p.hp = Math.max(0, Math.min(100, Math.ceil(msg.hp)));
         this.hostBroadcast({
           type: 'p_state',
           id: senderId,
           x: msg.x, y: msg.y, z: msg.z, yaw: msg.yaw, pitch: msg.pitch,
           crouch: !!msg.crouch, w: msg.w, moving: !!msg.m, alive: p.alive,
+          hp: Math.ceil(p.hp),
         }, senderId);
         break;
       }

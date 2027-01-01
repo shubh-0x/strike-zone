@@ -2075,4 +2075,236 @@ input[type="text"]:focus {
   }
 }
 
+/* Free Fire-style Teammate Spectator HUD (Clash Mode) */
+.hud.spectating .bottom-hud,
+.hud.spectating .touch-layer,
+.hud.spectating .auto-fire-chip,
+.hud.spectating .crosshair {
+  display: none !important;
+}
+
+.spectate-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+}
+
+.spec-top-tag {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: rgba(12, 18, 25, 0.82);
+  border: 1px solid rgba(255, 66, 66, 0.55);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
+.spec-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff4242;
+  box-shadow: 0 0 8px #ff4242;
+  animation: specPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes specPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+.spec-bar {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 13px;
+  background: rgba(11, 17, 25, 0.84);
+  border: 1px solid rgba(245, 184, 46, 0.45);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.spec-nav-btn {
+  width: 38px;
+  height: 52px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.spec-nav-btn:active:not(:disabled) {
+  background: rgba(245, 184, 46, 0.28);
+  border-color: var(--amber);
+}
+
+.spec-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.spec-card {
+  width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.spec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  line-height: 1;
+}
+
+.spec-head strong {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spec-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--amber);
+  background: rgba(245, 184, 46, 0.14);
+  border: 1px solid rgba(245, 184, 46, 0.4);
+  padding: 2px 6px;
+  border-radius: 99px;
+}
+
+.spec-hp-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.spec-hp-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.spec-hp-bar {
+  height: 100%;
+  width: 100%;
+  background: #34d399;
+  transition: width 0.12s ease, background 0.2s ease;
+}
+
+.spec-hp-val {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  min-width: 26px;
+  text-align: right;
+  line-height: 1;
+}
+
+.spec-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+}
+
+.spec-gun-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.spec-gun-icon svg {
+  height: 18px;
+  width: 58px;
+  display: block;
+  color: var(--amber);
+}
+
+.spec-kills {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(235, 241, 248, 0.88);
+}
+
+.spec-view-btn {
+  height: 52px;
+  min-width: 46px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(245, 184, 46, 0.55);
+  background: rgba(245, 184, 46, 0.16);
+  color: var(--amber);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.spec-view-btn:active {
+  background: rgba(245, 184, 46, 0.34);
+}
+
+@media (orientation: landscape) and (max-height: 460px) {
+  .spec-top-tag {
+    top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+    font-size: 11px;
+    padding: 3px 10px;
+  }
+  .spec-bar {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 5px 6px;
+    gap: 6px;
+  }
+  .spec-card {
+    width: 176px;
+    gap: 3px;
+  }
+  .spec-head strong { font-size: 16px; }
+  .spec-nav-btn, .spec-view-btn { height: 46px; }
+  .spec-gun-icon svg { height: 15px; width: 48px; }
+}
+
+
 

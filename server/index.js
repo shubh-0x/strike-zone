@@ -581,11 +581,13 @@ wss.on('connection', (ws) => {
         p.pitch = Number(msg.pitch) || 0;
         p.crouch = !!msg.crouch;
         p.activeWeapon = msg.w || p.weapon;
+        if (typeof msg.hp === 'number') p.hp = Math.max(0, Math.min(100, Math.ceil(msg.hp)));
         broadcast(currentRoom, {
           type: 'p_state',
           id: clientId,
           x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch,
           crouch: p.crouch, w: p.activeWeapon, moving: !!msg.m, alive: p.alive,
+          hp: Math.ceil(p.hp),
         }, clientId);
         break;
       }

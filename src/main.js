@@ -20,6 +20,7 @@ let selectedTeamSize = 4;
 let hitMarkerTimer = null;
 let lastPrimaryIconId = null;
 let lastSecondaryIconId = null;
+let lastSpecWeaponId = null;
 let engine = null;
 let network = null;
 
@@ -240,31 +241,51 @@ function drawMinimap(state) {
   c.fillRect(sx(-27), sz(-24.5), sx(-19) - sx(-27), sz(-17.5) - sz(-24.5)); // villa
 
   // Other actors
+  const specId = state.spectating?.id || null;
+  let specActor = null;
   for (const a of state.actors) {
     if (!a.alive) continue;
     const isAlly = a.team === state.self.team;
     const d = Math.hypot(a.x - state.self.x, a.z - state.self.z);
-    if (!isAlly && d > 28) continue;
+    if (!isAlly && !specId && d > 28) continue;
+    if (!isAlly && specId && state.actors.some((t) => t.id === specId)) {
+      const sa = state.actors.find((t) => t.id === specId);
+      if (sa && Math.hypot(a.x - sa.x, a.z - sa.z) > 28) continue;
+    }
+    if (a.id === specId) {
+      specActor = a;
+      continue;
+    }
     c.fillStyle = isAlly ? '#4aa3ff' : '#ff4646';
     c.beginPath();
     c.arc(sx(a.x), sz(a.z), isAlly ? 3.5 : 3.8, 0, Math.PI * 2);
     c.fill();
   }
 
-  // Self directional arrow
-  const px = sx(state.self.x);
-  const pz = sz(state.self.z);
-  c.save();
-  c.translate(px, pz);
-  c.rotate(-state.self.yaw);
-  c.fillStyle = '#f5b82e';
-  c.beginPath();
-  c.moveTo(0, -6);
-  c.lineTo(4.5, 5);
-  c.lineTo(-4.5, 5);
-  c.closePath();
-  c.fill();
-  c.restore();
+  // Self or spectated teammate directional arrow
+  const focus = state.self.alive ? state.self : specActor;
+  if (focus) {
+    const px = sx(focus.x);
+    const pz = sz(focus.z);
+    c.save();
+    c.translate(px, pz);
+    if (!state.self.alive) {
+      c.strokeStyle = 'rgba(245, 184, 46, 0.9)';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.arc(0, 0, 7.5, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.rotate(-focus.yaw);
+    c.fillStyle = '#f5b82e';
+    c.beginPath();
+    c.moveTo(0, -6);
+    c.lineTo(4.5, 5);
+    c.lineTo(-4.5, 5);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -699,12 +720,17 @@ async function init() {
     onMatchStateChange: (state) => {
       $('buy-modal').classList.add('hidden');
       $('sniper-scope').classList.add('hidden');
+      $('spectate-hud').classList.add('hidden');
+      $('hud').classList.remove('spectating');
+      lastSpecWeaponId = null;
       if (state === 'playing') showScreen('hud');
       else if (state === 'menu') showScreen('menu');
     },
     onRoundEnd: (info) => {
       $('sniper-scope').classList.add('hidden');
       $('respawn-overlay').classList.add('hidden');
+      $('spectate-hud').classList.add('hidden');
+      $('hud').classList.remove('spectating');
       const teamName = info.winner === 'blue' ? 'ALPHA' : 'BRAVO';
       $('buy-round-title').textContent = `ROUND ${info.round} — ${teamName} WINS`;
       $('buy-round-title').className = `buy-round-title ${info.winner}`;
@@ -717,6 +743,9 @@ async function init() {
     onRoundStart: () => {
       $('buy-modal').classList.add('hidden');
       $('respawn-overlay').classList.add('hidden');
+      $('spectate-hud').classList.add('hidden');
+      $('hud').classList.remove('spectating');
+      lastSpecWeaponId = null;
     },
     onHitMarker: (head) => {
       const hm = $('hitmarker');
@@ -784,14 +813,35 @@ async function init() {
       $('tb-crouch').classList.toggle('active', !!st.crouch);
       $('ammo-mag').textContent = st.mag;
       $('ammo-res').textContent = st.res;
-      $('reload-label').classList.toggle('hidden', !st.reloading);
-      $('sniper-scope').classList.toggle('hidden', !st.scoping);
-      $('sniper-scope').classList.toggle('locked', !!st.lockedEnemy);
-      $('crosshair').classList.toggle('hidden', !!st.scoping);
-      $('crosshair').classList.toggle('ads', st.ads);
-      $('crosshair').classList.toggle('locked', !!st.lockedEnemy);
+      const spec = st.spectating;
+      const isSpectating = !!spec;
+      $('hud').classList.toggle('spectating', isSpectating);
+      $('spectate-hud').classList.toggle('hidden', !isSpectating);
+      if (isSpectating) {
+        $('spec-name').textContent = spec.name || 'TEAMMATE';
+        $('spec-count').textContent = `${spec.index}/${spec.count}`;
+        $('spec-hp-val').textContent = spec.hp;
+        const sBar = $('spec-hp-bar');
+        sBar.style.width = `${spec.hp}%`;
+        sBar.style.background = spec.hp > 50 ? '#34d399' : spec.hp > 25 ? '#f5b82e' : '#ff4242';
+        $('spec-kills').textContent = `${spec.kills} ${spec.kills === 1 ? 'KILL' : 'KILLS'}`;
+        $('spec-view-btn').textContent = spec.mode === 'fps' ? '1ST' : '3RD';
+        $('spec-prev').disabled = spec.count <= 1;
+        $('spec-next').disabled = spec.count <= 1;
+        if (lastSpecWeaponId !== spec.weaponId) {
+          lastSpecWeaponId = spec.weaponId;
+          $('spec-gun-icon').innerHTML = WEAPON_ICONS[spec.weaponId] || WEAPON_ICONS.m416;
+        }
+      }
 
-      const showElim = !st.alive && !(st.gameMode === 'cs' && st.roundPhase === 'buy');
+      $('reload-label').classList.toggle('hidden', !st.reloading);
+      $('sniper-scope').classList.toggle('hidden', !st.scoping || isSpectating);
+      $('sniper-scope').classList.toggle('locked', !!st.lockedEnemy && !isSpectating);
+      $('crosshair').classList.toggle('hidden', !!st.scoping || isSpectating);
+      $('crosshair').classList.toggle('ads', st.ads);
+      $('crosshair').classList.toggle('locked', !!st.lockedEnemy && !isSpectating);
+
+      const showElim = !st.alive && !isSpectating && !(st.gameMode === 'cs' && st.roundPhase === 'buy');
       $('respawn-overlay').classList.toggle('hidden', !showElim);
       if (showElim) {
         if (st.gameMode === 'cs') {
@@ -806,6 +856,8 @@ async function init() {
     onMatchEnd: (winner, rows) => {
       $('buy-modal').classList.add('hidden');
       $('sniper-scope').classList.add('hidden');
+      $('spectate-hud').classList.add('hidden');
+      $('hud').classList.remove('spectating');
       showScreen('end');
       const isWin = winner === engine.self.team;
       const resEl = $('end-result');
@@ -819,6 +871,21 @@ async function init() {
 
   bindMobileControls();
   bindHeroDragRotate();
+
+  // Teammate Spectator Controls (Clash Mode)
+  const bindSpecBtn = (id, fn) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      fn();
+    });
+  };
+  bindSpecBtn('spec-prev', () => engine.cycleSpectate(-1));
+  bindSpecBtn('spec-next', () => engine.cycleSpectate(1));
+  bindSpecBtn('spec-view-btn', () => engine.toggleSpectateMode());
+
   if (autoFireEl) {
     engine.setAutoFire(autoFireEl.checked);
     autoFireEl.addEventListener('change', (e) => {
