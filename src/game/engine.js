@@ -29,7 +29,7 @@ import { SoundEngine } from './audio.js';
 function rayIntersectAABB(ox, oy, oz, dx, dy, dz, b, maxDist) {
   let tmin = 0;
   let tmax = maxDist;
-  const invX = dx !== 0 ? 1 / dx : 1e9;
+  const invX = Math.abs(dx) > 1e-7 ? 1 / dx : (dx >= 0 ? 1e9 : -1e9);
   let t1 = (b.minX - ox) * invX;
   let t2 = (b.maxX - ox) * invX;
   if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
@@ -37,7 +37,7 @@ function rayIntersectAABB(ox, oy, oz, dx, dy, dz, b, maxDist) {
   tmax = Math.min(tmax, t2);
   if (tmin > tmax) return null;
 
-  const invY = dy !== 0 ? 1 / dy : 1e9;
+  const invY = Math.abs(dy) > 1e-7 ? 1 / dy : (dy >= 0 ? 1e9 : -1e9);
   t1 = (b.minY - oy) * invY;
   t2 = (b.maxY - oy) * invY;
   if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
@@ -45,7 +45,7 @@ function rayIntersectAABB(ox, oy, oz, dx, dy, dz, b, maxDist) {
   tmax = Math.min(tmax, t2);
   if (tmin > tmax) return null;
 
-  const invZ = dz !== 0 ? 1 / dz : 1e9;
+  const invZ = Math.abs(dz) > 1e-7 ? 1 / dz : (dz >= 0 ? 1e9 : -1e9);
   t1 = (b.minZ - oz) * invZ;
   t2 = (b.maxZ - oz) * invZ;
   if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
@@ -78,7 +78,7 @@ export class GameEngine {
     this.scene.background = new THREE.Color(0x98c9f0);
     this.scene.fog = new THREE.FogExp2(0xcfdce6, 0.0046);
 
-    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.12, 220);
+    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.12, 260);
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
@@ -367,7 +367,7 @@ export class GameEngine {
 
     window.addEventListener('mousemove', (e) => {
       if (this.mode !== 'playing' || !this.pointerLocked) return;
-      const mult = this.self.ads ? 0.58 : 1.0;
+      const mult = this.self.ads ? Math.max(0.22, (this.camera.fov / 72) * 0.78) : 1.0;
       this.self.yaw -= e.movementX * this.sensitivity * mult;
       this.self.pitch = Math.max(-1.25, Math.min(1.25, this.self.pitch - e.movementY * this.sensitivity * mult));
     });
@@ -388,7 +388,7 @@ export class GameEngine {
 
   addTouchLook(dx, dy) {
     if (this.mode !== 'playing') return;
-    const mult = this.self.ads ? 0.55 : 1.0;
+    const mult = this.self.ads ? Math.max(0.22, (this.camera.fov / 72) * 0.78) : 1.0;
     this.self.yaw -= dx * this.touchSens * mult;
     this.self.pitch = Math.max(-1.25, Math.min(1.25, this.self.pitch - dy * this.touchSens * mult));
   }
@@ -402,32 +402,80 @@ export class GameEngine {
     this.autoFire = !!on;
   }
 
-  isAimingAtEnemy() {
-    if (!this.self.alive || this.mode !== 'playing') return false;
-    if (this.gameMode === 'cs' && this.roundPhase !== 'playing') return false;
+  computeWeaponDamage(w, dist, hitHead) {
+    const eff = w.effectiveRange ?? w.range;
+    const minMult = w.minDmgMult ?? 0.65;
+    let mult = 1.0;
+    if (dist > eff && w.range > eff) {
+      const t = Math.min(1, (dist - eff) / (w.range - eff));
+      mult = 1.0 - t * (1.0 - minMult);
+    }
+    return Math.max(1, Math.round(w.damage * mult * (hitHead ? w.headMult : 1.0)));
+  }
+
+  getActorHitboxes(a, ox, oy, oz) {
+    const d = Math.hypot(a.x - ox, a.y - oy, a.z - oz);
+    // Align hitbox with Blender operator shoulder/helmet width + gentle long-range forgiveness
+    const pad = Math.min(0.10, d * 0.0015);
+    const hBody = a.crouch ? 0.96 : 1.38;
+    const bodyHalf = 0.42 + pad;
+    const headHalf = 0.27 + pad * 0.85;
+    return {
+      bodyBox: {
+        minX: a.x - bodyHalf, maxX: a.x + bodyHalf,
+        minY: a.y, maxY: a.y + hBody,
+        minZ: a.z - bodyHalf, maxZ: a.z + bodyHalf,
+      },
+      headBox: {
+        minX: a.x - headHalf, maxX: a.x + headHalf,
+        minY: a.y + hBody, maxY: a.y + hBody + 0.40 + pad * 0.5,
+        minZ: a.z - headHalf, maxZ: a.z + headHalf,
+      },
+    };
+  }
+
+  getAimInfo() {
     const w = this.getActiveWeapon();
+    if (!this.self.alive || this.mode !== 'playing' || (this.gameMode === 'cs' && this.roundPhase !== 'playing')) {
+      return { dist: null, maxRange: w.range, enemyInSight: false, inRange: false, lockedEnemy: false };
+    }
+    const scanMax = Math.max(220, w.range);
     const eyeY = this.self.y + (this.self.crouch ? EYE_CROUCH : EYE_STAND);
     const ox = this.self.x;
     const oy = eyeY;
     const oz = this.self.z;
     const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(this.self.pitch, this.self.yaw, 0, 'YXZ'));
-    const wallDist = this.raycastWorld(ox, oy, oz, dir.x, dir.y, dir.z, w.range);
-    const pad = 0.08;
+    const wallDist = this.raycastWorld(ox, oy, oz, dir.x, dir.y, dir.z, scanMax);
+    let bestEnemyDist = wallDist;
+    let hitEnemy = false;
     for (const a of this.actors.values()) {
       if (!a.alive || a.team === this.self.team) continue;
-      const hTotal = (a.crouch ? 0.96 : 1.38) + 0.38;
-      const box = {
-        minX: a.x - 0.38 - pad,
-        maxX: a.x + 0.38 + pad,
-        minY: a.y,
-        maxY: a.y + hTotal + pad,
-        minZ: a.z - 0.38 - pad,
-        maxZ: a.z + 0.38 + pad,
-      };
-      const t = rayIntersectAABB(ox, oy, oz, dir.x, dir.y, dir.z, box, wallDist);
-      if (t !== null && t < wallDist) return true;
+      const { bodyBox, headBox } = this.getActorHitboxes(a, ox, oy, oz);
+      const th = rayIntersectAABB(ox, oy, oz, dir.x, dir.y, dir.z, headBox, bestEnemyDist);
+      if (th !== null && th < bestEnemyDist) {
+        bestEnemyDist = th;
+        hitEnemy = true;
+        continue;
+      }
+      const tb = rayIntersectAABB(ox, oy, oz, dir.x, dir.y, dir.z, bodyBox, bestEnemyDist);
+      if (tb !== null && tb < bestEnemyDist) {
+        bestEnemyDist = tb;
+        hitEnemy = true;
+      }
     }
-    return false;
+    const dist = hitEnemy ? bestEnemyDist : (wallDist < scanMax ? wallDist : null);
+    const inRange = hitEnemy && bestEnemyDist <= w.range;
+    return {
+      dist: dist !== null ? Math.round(dist) : null,
+      maxRange: w.range,
+      enemyInSight: hitEnemy,
+      inRange,
+      lockedEnemy: inRange,
+    };
+  }
+
+  isAimingAtEnemy() {
+    return this.getAimInfo().lockedEnemy;
   }
 
   toggleAds() {
@@ -961,29 +1009,34 @@ export class GameEngine {
     const oz = this.self.z;
     const baseDir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(this.self.pitch, this.self.yaw, 0, 'YXZ'));
 
-    const muzzleWorld = new THREE.Vector3(0, -0.05, -0.6).applyMatrix4(this.camera.matrixWorld);
+    const muzzleLocal = (w.scope && this.self.ads)
+      ? new THREE.Vector3(0, -0.11, -0.8)
+      : new THREE.Vector3(0, -0.05, -0.6);
+    const muzzleWorld = muzzleLocal.applyMatrix4(this.camera.matrixWorld);
     let anyHit = false;
     let anyHead = false;
+    let totalDmg = 0;
+    let hitDist = 0;
 
     for (let p = 0; p < w.pellets; p++) {
       const sp = this.self.ads ? w.adsSpread : w.spread;
       const dir = baseDir.clone();
-      dir.x += (Math.random() - 0.5) * sp * 2;
-      dir.y += (Math.random() - 0.5) * sp * 2;
-      dir.z += (Math.random() - 0.5) * sp * 2;
-      dir.normalize();
+      if (sp > 0) {
+        dir.x += (Math.random() - 0.5) * sp * 2;
+        dir.y += (Math.random() - 0.5) * sp * 2;
+        dir.z += (Math.random() - 0.5) * sp * 2;
+        dir.normalize();
+      }
 
       const wallDist = this.raycastWorld(ox, oy, oz, dir.x, dir.y, dir.z, w.range);
       let bestDist = wallDist;
       let hitActor = null;
       let hitHead = false;
 
-      // Test enemy actor hitboxes
+      // Test enemy actor hitboxes (unified with Auto Fire & rangefinder!)
       for (const a of this.actors.values()) {
         if (!a.alive || a.team === this.self.team) continue;
-        const hBody = a.crouch ? 0.96 : 1.38;
-        const bodyBox = { minX: a.x - 0.36, maxX: a.x + 0.36, minY: a.y, maxY: a.y + hBody, minZ: a.z - 0.36, maxZ: a.z + 0.36 };
-        const headBox = { minX: a.x - 0.24, maxX: a.x + 0.24, minY: a.y + hBody, maxY: a.y + hBody + 0.38, minZ: a.z - 0.24, maxZ: a.z + 0.24 };
+        const { bodyBox, headBox } = this.getActorHitboxes(a, ox, oy, oz);
         const th = rayIntersectAABB(ox, oy, oz, dir.x, dir.y, dir.z, headBox, bestDist);
         if (th !== null && th < bestDist) {
           bestDist = th;
@@ -1002,12 +1055,14 @@ export class GameEngine {
       const ex = ox + dir.x * bestDist;
       const ey = oy + dir.y * bestDist;
       const ez = oz + dir.z * bestDist;
-      this.spawnTracer(muzzleWorld.x, muzzleWorld.y, muzzleWorld.z, ex, ey, ez, 0xffe484);
+      this.spawnTracer(muzzleWorld.x, muzzleWorld.y, muzzleWorld.z, ex, ey, ez, w.scope ? 0xfff3a8 : 0xffe484);
 
       if (hitActor) {
-        const dmg = Math.round(w.damage * (hitHead ? w.headMult : 1.0));
+        const dmg = this.computeWeaponDamage(w, bestDist, hitHead);
         anyHit = true;
         if (hitHead) anyHead = true;
+        totalDmg += dmg;
+        if (!hitDist || bestDist < hitDist) hitDist = bestDist;
         this.spawnSpark(ex, ey, ez, hitHead ? 0xff4444 : 0xffaa44);
 
         if (this.online) {
@@ -1032,7 +1087,7 @@ export class GameEngine {
 
     if (anyHit) {
       this.sound.playHit(anyHead);
-      this.ui.onHitMarker?.(anyHead);
+      this.ui.onHitMarker?.(anyHead, { dmg: totalDmg, dist: Math.round(hitDist) });
     }
 
     if (st.mag <= 0 && st.res > 0) this.reload();
@@ -1321,9 +1376,10 @@ export class GameEngine {
       return;
     }
 
-    // Build enemy candidate list (self + opposite actors)
+    // Build enemy candidate list (self + opposite actors) within weapon range
+    const botW = WEAPONS[a.weapon] || WEAPONS.m416;
     let target = null;
-    let bestDist = 48;
+    let bestDist = Math.min(botW.range, botW.id === 'awm' ? 84 : 58);
     const eyeY = a.y + 1.48;
 
     const consider = (cand) => {
@@ -1759,6 +1815,7 @@ export class GameEngine {
         ads: this.self.ads,
         scoping: isScoping,
         lockedEnemy: !!this.lockedEnemy,
+        aimInfo: this.aimInfo || { dist: null, maxRange: w.range, enemyInSight: false, inRange: false, lockedEnemy: false },
         crouch: this.self.crouch,
         spectating,
         self: this.self,
@@ -1831,16 +1888,21 @@ export class GameEngine {
 
     // Firing cooldown, manual fire, & Auto Fire (all guns incl. sniper & pistols!)
     if (this.self.fireCooldown > 0) this.self.fireCooldown -= dt;
-    this.lockedEnemy = this.isAimingAtEnemy();
+    this.aimInfo = this.getAimInfo();
+    this.lockedEnemy = this.aimInfo.lockedEnemy;
     if (this.firing || (this.autoFire && this.lockedEnemy && !this.self.reloading)) {
       this.tryFireSelf();
     }
 
-    // Camera position & ADS FOV zoom
+    // Camera position, ADS FOV zoom & clearer sniper scope visibility
     const w = this.getActiveWeapon();
     const targetFov = this.self.ads ? w.adsFov : 72;
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 14);
     this.camera.updateProjectionMatrix();
+    if (this.scene.fog) {
+      const targetFog = (this.self.ads && w.scope) ? 0.0010 : 0.0046;
+      this.scene.fog.density += (targetFog - this.scene.fog.density) * Math.min(1, dt * 10);
+    }
 
     const eyeY = this.self.y + (this.self.crouch ? EYE_CROUCH : EYE_STAND);
     this.camera.position.set(this.self.x, eyeY, this.self.z);

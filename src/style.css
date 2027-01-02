@@ -2306,5 +2306,152 @@ input[type="text"]:focus {
   .spec-gun-icon svg { height: 15px; width: 48px; }
 }
 
+/* Weapon Range Badge, Hit Damage/Distance Readout & Sniper Scope Rangefinder */
+.hud-range {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--amber);
+  line-height: 1;
+  margin-top: 2px;
+  opacity: 0.92;
+}
+
+.hit-info {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  transform: translate(18px, -50%);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #ffe08a;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 25;
+}
+
+.hit-info.head {
+  color: #ff4a4a;
+  font-size: 20px;
+}
+
+.aim-dist-chip {
+  position: absolute;
+  top: calc(50% + 26px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(10, 16, 22, 0.72);
+  border: 1px solid rgba(74, 222, 128, 0.65);
+  color: #4ade80;
+  line-height: 1.25;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.aim-dist-chip.out {
+  border-color: rgba(255, 66, 66, 0.72);
+  color: #ff7c7c;
+}
+
+.scope-tick {
+  position: absolute;
+  left: 50%;
+  height: 1.5px;
+  background: rgba(0, 0, 0, 0.85);
+  transform: translateX(-50%);
+}
+.scope-tick.t1 { top: 41%; width: 14px; }
+.scope-tick.t2 { top: 32%; width: 22px; }
+.scope-tick.t3 { top: 23%; width: 30px; }
+.scope-tick.b1 { top: 59%; width: 14px; }
+.scope-tick.b2 { top: 68%; width: 22px; }
+.scope-tick.b3 { top: 77%; width: 30px; }
+
+.scope-max {
+  position: absolute;
+  top: 9%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(245, 184, 46, 0.96);
+  background: rgba(8, 12, 18, 0.78);
+  border: 1px solid rgba(245, 184, 46, 0.45);
+  padding: 2px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+.scope-rf {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 11px;
+  border-radius: 99px;
+  background: rgba(8, 12, 18, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-family: var(--font-display);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.scope-rf strong {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+
+.scope-rf span {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+}
+
+.sniper-scope.locked .scope-rf {
+  border-color: rgba(74, 222, 128, 0.85);
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.35);
+}
+
+.sniper-scope.locked .scope-rf strong,
+.sniper-scope.locked .scope-rf span {
+  color: #4ade80;
+}
+
+.sniper-scope.out-range .scope-rf {
+  border-color: rgba(255, 66, 66, 0.8);
+}
+
+.sniper-scope.out-range .scope-rf strong,
+.sniper-scope.out-range .scope-rf span {
+  color: #ff6b6b;
+}
+
+@media (orientation: landscape) and (max-height: 460px) {
+  .scope-max { font-size: 10px; top: 8%; padding: 1px 7px; }
+  .scope-rf { bottom: 7%; padding: 2px 9px; gap: 6px; }
+  .scope-rf strong { font-size: 14px; }
+  .scope-rf span { font-size: 10px; }
+  .hud-range { font-size: 9px; }
+}
+
+
 
 

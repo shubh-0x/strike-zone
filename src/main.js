@@ -18,6 +18,7 @@ let selectedKillLimit = 40;
 let selectedRoundLimit = 3;
 let selectedTeamSize = 4;
 let hitMarkerTimer = null;
+let hitInfoTimer = null;
 let lastPrimaryIconId = null;
 let lastSecondaryIconId = null;
 let lastSpecWeaponId = null;
@@ -67,7 +68,7 @@ function renderBuyShop() {
     btn.innerHTML = `
       <span class="gun-icon">${WEAPON_ICONS[wid] || ''}</span>
       <strong>${w.name}</strong>
-      <small>${w.category} · ${w.damage} DMG</small>
+      <small>${w.range}m · ${w.damage} DMG</small>
     `;
     btn.addEventListener('click', () => {
       selectedWeapon = wid;
@@ -86,7 +87,7 @@ function renderBuyShop() {
     btn.innerHTML = `
       <span class="gun-icon">${WEAPON_ICONS[sid] || ''}</span>
       <strong>${w.name}</strong>
-      <small>${w.category} · ${w.damage} DMG</small>
+      <small>${w.range}m · ${w.damage} DMG</small>
     `;
     btn.addEventListener('click', () => {
       selectedSecondary = sid;
@@ -109,7 +110,7 @@ function renderLoadoutSelectors() {
   const nameEl = $('hero-skin-name');
   if (nameEl) nameEl.textContent = activeOp.name;
   const wepEl = $('hero-weapon-name');
-  if (wepEl) wepEl.textContent = `${activeW.name} · ${activeS.name}`;
+  if (wepEl) wepEl.textContent = `${activeW.name} (${activeW.range}m) · ${activeS.name} (${activeS.range}m)`;
 
   const opGrid = $('operator-grid');
   opGrid.innerHTML = '';
@@ -747,12 +748,23 @@ async function init() {
       $('hud').classList.remove('spectating');
       lastSpecWeaponId = null;
     },
-    onHitMarker: (head) => {
+    onHitMarker: (head, info) => {
       const hm = $('hitmarker');
       hm.classList.remove('hidden');
       hm.classList.toggle('head', !!head);
       clearTimeout(hitMarkerTimer);
       hitMarkerTimer = setTimeout(() => hm.classList.add('hidden'), 120);
+      if (info && info.dmg) {
+        const hi = $('hit-info');
+        if (hi) {
+          const distTxt = info.dist ? ` · ${info.dist}m` : '';
+          hi.textContent = `${head ? '★ ' : ''}-${info.dmg}${distTxt}`;
+          hi.classList.remove('hidden');
+          hi.classList.toggle('head', !!head);
+          clearTimeout(hitInfoTimer);
+          hitInfoTimer = setTimeout(() => hi.classList.add('hidden'), 750);
+        }
+      }
     },
     onShot: () => {
       const ch = $('crosshair');
@@ -813,6 +825,9 @@ async function init() {
       $('tb-crouch').classList.toggle('active', !!st.crouch);
       $('ammo-mag').textContent = st.mag;
       $('ammo-res').textContent = st.res;
+      const hudRange = $('hud-range');
+      if (hudRange && st.weapon) hudRange.textContent = `RNG ${st.weapon.range}m`;
+
       const spec = st.spectating;
       const isSpectating = !!spec;
       $('hud').classList.toggle('spectating', isSpectating);
@@ -834,9 +849,33 @@ async function init() {
         }
       }
 
+      const ai = st.aimInfo || { dist: null, maxRange: st.weapon?.range || 100, enemyInSight: false, inRange: false };
+      const outRange = ai.enemyInSight && !ai.inRange;
       $('reload-label').classList.toggle('hidden', !st.reloading);
       $('sniper-scope').classList.toggle('hidden', !st.scoping || isSpectating);
       $('sniper-scope').classList.toggle('locked', !!st.lockedEnemy && !isSpectating);
+      $('sniper-scope').classList.toggle('out-range', outRange && !isSpectating);
+      if (st.scoping && !isSpectating) {
+        const sMax = $('scope-max');
+        const sDist = $('scope-dist');
+        const sStatus = $('scope-status');
+        if (sMax) sMax.textContent = `MAX ${ai.maxRange}m`;
+        if (sDist) sDist.textContent = ai.dist !== null ? `${ai.dist}m` : `--m`;
+        if (sStatus) {
+          sStatus.textContent = ai.inRange ? 'LOCKED' : outRange ? 'OUT OF RANGE' : 'READY';
+        }
+      }
+
+      const aimChip = $('aim-dist-chip');
+      if (aimChip) {
+        const showChip = !st.scoping && !isSpectating && st.alive && ai.enemyInSight && ai.dist !== null;
+        aimChip.classList.toggle('hidden', !showChip);
+        if (showChip) {
+          aimChip.textContent = ai.inRange ? `${ai.dist}m` : `OUT ${ai.dist}m`;
+          aimChip.classList.toggle('out', !ai.inRange);
+        }
+      }
+
       $('crosshair').classList.toggle('hidden', !!st.scoping || isSpectating);
       $('crosshair').classList.toggle('ads', st.ads);
       $('crosshair').classList.toggle('locked', !!st.lockedEnemy && !isSpectating);
